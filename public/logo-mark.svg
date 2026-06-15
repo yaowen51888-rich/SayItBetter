@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="SayItBetter">
+  <rect x="3" y="3" width="26" height="26" rx="7" fill="#b06030"/>
+  <g fill="#fdfbf7">
+    <rect x="7"  y="13"   width="2" height="6"  rx="1"/>
+    <rect x="11" y="11"   width="2" height="10" rx="1"/>
+    <rect x="15" y="8.5"  width="2" height="15" rx="1"/>
+    <rect x="19" y="11"   width="2" height="10" rx="1"/>
+    <rect x="23" y="13"   width="2" height="6"  rx="1"/>
+  </g>
+</svg>
