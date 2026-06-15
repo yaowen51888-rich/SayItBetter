@@ -1,13 +1,14 @@
 import { RewriteMode, ToneConfig } from './types'
 
 // AI 提供商配置
-export const APP_VERSION = '0.1.0'
+export const APP_VERSION = '0.1.1'
 
 export const AI_PROVIDERS = {
   deepseek: {
     name: 'DeepSeek',
     displayName: 'DeepSeek',
     model: 'deepseek-v4-pro',
+    models: ['deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
     apiUrl: 'https://api.deepseek.com/v1/chat/completions',
     apiKeyUrl: 'https://platform.deepseek.com/api_keys',
     format: 'openai',
@@ -16,6 +17,7 @@ export const AI_PROVIDERS = {
     name: 'OpenAI',
     displayName: 'OpenAI (GPT-5.4)',
     model: 'gpt-5.4-mini',
+    models: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-4o', 'gpt-4o-mini'],
     apiUrl: 'https://api.openai.com/v1/chat/completions',
     apiKeyUrl: 'https://platform.openai.com/api-keys',
     format: 'openai',
@@ -24,6 +26,8 @@ export const AI_PROVIDERS = {
     name: 'Claude',
     displayName: 'Anthropic (Claude 4.6)',
     model: 'claude-sonnet-4-6',
+    // Anthropic 无 /models 端点，仅静态清单 + 手填
+    models: ['claude-sonnet-4-6', 'claude-opus-4-8', 'claude-haiku-4-5', 'claude-3-5-sonnet'],
     apiUrl: 'https://api.anthropic.com/v1/messages',
     apiKeyUrl: 'https://console.anthropic.com/',
     format: 'claude',
@@ -32,6 +36,7 @@ export const AI_PROVIDERS = {
     name: 'Qwen',
     displayName: '通义千问 (阿里云)',
     model: 'qwen3.6-flash',
+    models: ['qwen3.6-flash', 'qwen3.6-plus', 'qwen-max', 'qwen-plus', 'qwen-turbo'],
     apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     apiKeyUrl: 'https://dashscope.console.aliyun.com/apiKey',
     format: 'openai',
@@ -40,6 +45,7 @@ export const AI_PROVIDERS = {
     name: 'GLM',
     displayName: '智谱 GLM',
     model: 'glm-5.2',
+    models: ['glm-5.2', 'glm-4.7', 'glm-4-flash', 'glm-4-air'],
     apiUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
     apiKeyUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
     format: 'openai',
@@ -48,6 +54,8 @@ export const AI_PROVIDERS = {
     name: 'Wenxin',
     displayName: '文心一言 (百度千帆)',
     model: 'ernie-4.0-8k',
+    // 百度千帆 v2 兼容模式不保证 /models，仅静态清单 + 手填
+    models: ['ernie-4.0-8k', 'ernie-4.0-turbo-8k', 'ernie-speed-128k', 'ernie-lite-8k'],
     apiUrl: 'https://qianfan.baidubce.com/v2/chat/completions',
     apiKeyUrl: 'https://console.bce.baidu.com/qianfan/#/qianfan/instance/create',
     format: 'openai',
@@ -56,6 +64,7 @@ export const AI_PROVIDERS = {
     name: 'Kimi',
     displayName: 'Kimi (月之暗面)',
     model: 'kimi-k2.6',
+    models: ['kimi-k2.6', 'moonshot-v1-8k', 'moonshot-v1-32k', 'moonshot-v1-128k'],
     apiUrl: 'https://api.moonshot.cn/v1/chat/completions',
     apiKeyUrl: 'https://platform.moonshot.cn/console/api-keys',
     format: 'openai',
@@ -64,6 +73,7 @@ export const AI_PROVIDERS = {
     name: 'Doubao',
     displayName: '豆包 (火山云)',
     model: 'doubao-lite',
+    models: ['doubao-lite', 'doubao-pro-32k', 'doubao-pro-4k', 'doubao-lite-32k', 'doubao-1.5-pro'],
     apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
     apiKeyUrl: 'https://console.volcengine.com/ark',
     format: 'openai',
@@ -72,6 +82,7 @@ export const AI_PROVIDERS = {
     name: 'Custom',
     displayName: '自定义 API',
     model: 'custom-model',
+    models: [],
     apiUrl: '',
     apiKeyUrl: '',
     format: 'openai',

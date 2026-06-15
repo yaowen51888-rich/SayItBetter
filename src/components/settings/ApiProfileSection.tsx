@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import SectionCard from './SectionCard'
+import ModelSelect from './ModelSelect'
 import { useSettingsStore, isValidAIProvider } from '../../stores/settingsStore'
 import { AI_PROVIDERS } from '../../shared/constants'
+import { fetchModels, supportsModelFetching } from '../../services/models'
 import type { ApiProfile, AIProvider } from '../../shared/types'
 
 export default function ApiProfileSection() {
@@ -16,7 +18,80 @@ export default function ApiProfileSection() {
     model: AI_PROVIDERS.deepseek.model,
   })
 
+  // 运行时拉取的模型列表与错误，均按 provider 隔离，避免不同厂商下拉互相串数据
+  const [fetchedModels, setFetchedModels] = useState<Record<string, string[]>>({})
+  const [fetchingModels, setFetchingModels] = useState(false)
+  const [fetchError, setFetchError] = useState<Record<string, string | null>>({})
+
   const activeProfile = apiProfiles.find((p) => p.id === activeProfileId)
+
+  const handleFetchModels = async (
+    provider: AIProvider,
+    apiKey: string,
+    customApiUrl?: string
+  ) => {
+    if (!apiKey?.trim()) return
+    setFetchingModels(true)
+    setFetchError((prev) => ({ ...prev, [provider]: null }))
+    try {
+      const list = await fetchModels(provider, apiKey, customApiUrl)
+      setFetchedModels((prev) => ({ ...prev, [provider]: list }))
+      if (list.length === 0) {
+        setFetchError((prev) => ({ ...prev, [provider]: '未获取到模型，可手填或检查 API Key' }))
+      }
+    } catch (e) {
+      setFetchedModels((prev) => ({ ...prev, [provider]: [] }))
+      setFetchError((prev) => ({
+        ...prev,
+        [provider]: e instanceof Error ? e.message : '获取模型失败',
+      }))
+    } finally {
+      setFetchingModels(false)
+    }
+  }
+
+  /**
+   * 渲染模型字段：ModelSelect 兼顾「下拉选预设」与「手填新模型」
+   * 支持 /models 端点的厂商附带「获取」按钮
+   */
+  const renderModelField = (
+    provider: AIProvider,
+    value: string,
+    onChange: (v: string) => void,
+    apiKey: string,
+    customApiUrl: string | undefined,
+    variant: 'new' | 'edit'
+  ) => {
+    const staticModels = AI_PROVIDERS[provider]?.models ?? []
+    const options = Array.from(new Set([...staticModels, ...(fetchedModels[provider] ?? [])]))
+    const error = fetchError[provider]
+    const canFetch = supportsModelFetching(provider)
+
+    return (
+      <div className="space-y-1.5">
+        <div className="flex gap-2">
+          <ModelSelect
+            value={value}
+            options={options}
+            onChange={onChange}
+            variant={variant}
+          />
+          {canFetch && (
+            <button
+              type="button"
+              onClick={() => handleFetchModels(provider, apiKey, customApiUrl)}
+              disabled={fetchingModels || !apiKey?.trim()}
+              title={apiKey?.trim() ? '获取该厂商可用模型列表' : '请先填写 API Key'}
+              className="flex-shrink-0 px-3 text-sm bg-surface-card rounded-lg hover:bg-surface-strong transition-colors text-ink disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {fetchingModels ? '获取中' : '获取'}
+            </button>
+          )}
+        </div>
+        {error && <div className="text-caption text-error">{error}</div>}
+      </div>
+    )
+  }
 
   const handleAdd = () => {
     if (!newProfile.apiKey || !newProfile.model) return
@@ -81,6 +156,7 @@ export default function ApiProfileSection() {
   ) => {
     const provider = isValidAIProvider(value) ? value : 'openai'
     const defaultModel = AI_PROVIDERS[provider]?.model || ''
+    // fetchedModels/fetchError 按 provider 隔离，无需在此清空；切换后下拉只显示目标厂商数据
     setter({ ...current, provider, model: defaultModel })
   }
 
@@ -121,13 +197,14 @@ export default function ApiProfileSection() {
               </option>
             ))}
           </select>
-          <input
-            type="text"
-            placeholder="模型名称"
-            value={newProfile.model}
-            onChange={(e) => setNewProfile({ ...newProfile, model: e.target.value })}
-            className="w-full px-4 py-2.5 text-sm bg-surface-soft rounded-lg hover:bg-surface-card transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 focus:bg-surface-card text-ink placeholder:text-muted-soft"
-          />
+          {renderModelField(
+            (newProfile.provider || 'openai') as AIProvider,
+            newProfile.model || '',
+            (v) => setNewProfile({ ...newProfile, model: v }),
+            newProfile.apiKey || '',
+            newProfile.customApiUrl,
+            'new'
+          )}
           <input
             type="password"
             placeholder="API Key"
@@ -190,13 +267,14 @@ export default function ApiProfileSection() {
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="text"
-                    placeholder="模型名称"
-                    value={editData.model || ''}
-                    onChange={(e) => setEditData({ ...editData, model: e.target.value })}
-                    className="w-full px-4 py-2.5 text-sm bg-canvas border border-hairline rounded-sm hover:border-muted transition-colors focus:outline-none focus:border-muted text-ink placeholder:text-muted-soft"
-                  />
+                  {renderModelField(
+                    (editData.provider || 'openai') as AIProvider,
+                    editData.model || '',
+                    (v) => setEditData({ ...editData, model: v }),
+                    editData.apiKey || '',
+                    editData.customApiUrl,
+                    'edit'
+                  )}
                   <input
                     type="password"
                     placeholder="API Key（留空则不修改）"
