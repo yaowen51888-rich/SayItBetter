@@ -555,6 +555,84 @@ export const AI_PATTERNS = [
     description: '句子长度过于均匀',
     fix: '让句子长短变化：长句+短句+超长句',
   },
+
+  // ===== 中优先级补全：P0 关键模式 =====
+  {
+    id: 'knowledge-cutoff',
+    category: 'structure' as const,
+    severity: 'P0' as const,
+    pattern: /(?:截至\s*20\d\d\s*年|as of my last update|based on available information|根据我的知识|据我所知|截至我的知识|训练数据|cutoff date|knowledge cutoff)/i,
+    description: '知识截止声明',
+    fix: '删除知识截止声明，直接陈述事实',
+  },
+  {
+    id: 'chatbot-residue',
+    category: 'structure' as const,
+    severity: 'P0' as const,
+    pattern: /(?:希望这有帮助|希望对你有帮助|请告诉我|如果你还有问题|随时问我|如有疑问|欢迎交流|期待你的反馈|Feel free to ask|Let me know|Don't hesitate|Happy to help|Glad to assist)/i,
+    description: 'AI 客服式结尾残留',
+    fix: '删除客服式结尾，让内容自然结束',
+  },
+  {
+    id: 'sycophantic-tone',
+    category: 'style' as const,
+    severity: 'P0' as const,
+    pattern: /(?:好问题！|非常好的问题|很有价值的问题|您说得完全正确|非常赞同|完全同意|这是一个很好的观点|Great question!|Excellent point!|Well said|Absolutely right|That's a great observation)/i,
+    description: '谄媚/过度赞同语气',
+    fix: '直接回答，不要过度赞美提问者',
+  },
+  {
+    id: 'meta-discourse',
+    category: 'structure' as const,
+    severity: 'P0' as const,
+    pattern: /(?:In this article,? we will|本文将|在这篇文章中，我们将|接下来我们将|下面我们来|本文旨在|本文试图|本文分析了|本文探讨了|本文介绍了|本文综述了|本文总结了)/i,
+    description: '元话语标记（自我指涉）',
+    fix: '删除元话语，直接开始论述',
+  },
+
+  // ===== 中优先级补全：P1 明显模式 =====
+  {
+    id: 'chinese-inline-heading',
+    category: 'structure' as const,
+    severity: 'P1' as const,
+    pattern: /(?:挑战与未来展望|总结与展望|背景与意义|现状与问题|方法与结果|结论与建议|优势与不足|理论与实践|历史与现状|国内与国外)/,
+    description: '模板化小标题',
+    fix: '删除模板小标题，改为自然段落衔接',
+  },
+  {
+    id: 'verbal-tics-cn',
+    category: 'style' as const,
+    severity: 'P1' as const,
+    pattern: /(?:说白了|说到底|总而言之|归根结底|一言以蔽之)/,
+    description: '口头禅/填充语',
+    fix: '删除口头禅，直接陈述',
+  },
+  {
+    id: 'verbosity-cn',
+    category: 'vocabulary' as const,
+    severity: 'P1' as const,
+    pattern: /(?:由于.{1,30}?的(?:事实|原因)|鉴于.{1,30}?的(?:情况|背景)|就.{1,20}?而言)/,
+    description: '冗赘句式',
+    fix: '用更简洁的表达替代',
+  },
+
+  // ===== 中优先级补全：P2 轻微模式 =====
+  {
+    id: 'false-scope',
+    category: 'style' as const,
+    severity: 'P2' as const,
+    pattern: /(?:从.{1,20}到.{1,20}的(?:发展历程|演变|变迁|进程|轨迹|全景|画卷)|跨越.{1,20}的(?:历史|长河|发展))/,
+    description: '虚假宏大叙事/历史纵深',
+    fix: '聚焦具体时间点，不要铺陈历史',
+  },
+  {
+    id: 'imagine-scenario',
+    category: 'style' as const,
+    severity: 'P2' as const,
+    pattern: /(?:Imagine a world where|Picture this:|设想一下|想象一下|试想|假设有一天)/i,
+    description: '假设性场景导入',
+    fix: '直接陈述事实，不要假设性开头',
+  },
 ]
 
 // ========== 严重级别说明（仅文档用途）==========

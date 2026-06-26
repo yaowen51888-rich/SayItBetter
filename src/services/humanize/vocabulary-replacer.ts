@@ -272,6 +272,24 @@ const CN_TIER1_REPLACEMENTS: Array<{ word: string; replacement: string }> = [
   { word: '为核心', replacement: '为重点' },
   { word: '为抓手', replacement: '为突破口' },
   { word: '为引领', replacement: '带头' },
+  // 冗余动词（中优先级补全）
+  { word: '进行了深入的', replacement: '认真' },
+  { word: '取得了显著的', replacement: '有了明显的' },
+  { word: '取得了重要的', replacement: '有了重要的' },
+  { word: '得到了广泛的', replacement: '广泛' },
+  { word: '取得了', replacement: '有了' },
+  { word: '得到了', replacement: '拿到' },
+  { word: '通过开展', replacement: '通过' },
+  { word: '通过进行', replacement: '通过' },
+  // 补充 AI 连接词
+  { word: '与此同时，', replacement: '同时，' },
+  { word: '另一方面，', replacement: '另外，' },
+  { word: '换句话说，', replacement: '也就是说，' },
+  { word: '具体而言，', replacement: '具体来说，' },
+  { word: '事实上，', replacement: '其实，' },
+  { word: '实际上，', replacement: '其实，' },
+  { word: '从某种意义上说，', replacement: '说白了，' },
+  { word: '通常情况下，', replacement: '通常，' },
 ]
 
 const CN_TIER2_WORDS: string[] = [
@@ -360,6 +378,14 @@ const COLLOCATION_REPLACEMENTS: Array<{ pattern: RegExp; replacement: string }> 
   { pattern: /围绕.*?展开/g, replacement: '围着这个做' },
   { pattern: /以.*?为基础/g, replacement: '在这个基础上' },
   { pattern: /针对.*?进行了/g, replacement: '对着这个做了' },
+  // 冗余动词搭配（中优先级补全）
+  { pattern: /进行了分析/g, replacement: '分析了' },
+  { pattern: /进行了研究/g, replacement: '研究了' },
+  { pattern: /进行了讨论/g, replacement: '讨论了' },
+  { pattern: /取得了成果/g, replacement: '有了成果' },
+  { pattern: /取得了进展/g, replacement: '有了进展' },
+  { pattern: /得到了提升/g, replacement: '提高了' },
+  { pattern: /得到了改善/g, replacement: '变好了' },
 ]
 
 // LinkedIn 保留专业术语，不替换这些词

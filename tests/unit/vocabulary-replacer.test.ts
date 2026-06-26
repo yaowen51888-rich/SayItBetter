@@ -56,4 +56,16 @@ describe('Vocabulary Replacer', () => {
     expect(result.text).toContain('smooth')
     expect(result.replacements.filter((r) => r.tier === 2).length).toBeGreaterThanOrEqual(2)
   })
+
+  it('should replace redundant Chinese verbs', () => {
+    const text = '我们进行了深入的分析，取得了显著的成果。'
+    const result = replaceVocabulary(text, undefined, 'platform')
+    expect(result.replacements.some((r) => r.original.includes('进行了深入') || r.original.includes('取得了显著'))).toBe(true)
+  })
+
+  it('should replace AI connector words', () => {
+    const text = '与此同时，我们需要努力。'
+    const result = replaceVocabulary(text, undefined, 'platform')
+    expect(result.text).toContain('同时，')
+  })
 })
