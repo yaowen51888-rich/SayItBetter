@@ -1,7 +1,7 @@
 import { RewriteMode, ToneConfig } from './types'
 
 // AI 提供商配置
-export const APP_VERSION = '0.1.1'
+export const APP_VERSION = '0.1.2'
 
 export const AI_PROVIDERS = {
   deepseek: {
