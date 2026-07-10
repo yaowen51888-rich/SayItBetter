@@ -4,12 +4,13 @@
  */
 
 const DB_NAME = 'SayItBetterDB'
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 export enum StoreName {
   CACHE = 'cache',
   HISTORY = 'history',
   TASKS = 'tasks',
+  FEEDBACK = 'feedback',
 }
 
 interface StoreConfig {
@@ -39,6 +40,11 @@ const STORE_CONFIGS: StoreConfig[] = [
       { name: 'status', keyPath: 'status' },
       { name: 'startedAt', keyPath: 'startedAt' },
     ],
+  },
+  {
+    name: StoreName.FEEDBACK,
+    keyPath: 'id',
+    indexes: [{ name: 'ts', keyPath: 'ts' }],
   },
 ]
 

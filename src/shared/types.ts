@@ -192,3 +192,32 @@ export interface TaskRecord {
   startedAt: number
   completedAt: number | null
 }
+
+// ========== 反馈数据收集（opt-in，本地） ==========
+
+export type FeedbackOutcome = 'positive' | 'negative'
+
+// ponytail: 只存统计特征向量，不存原文；主动捐原文走 Flow B（单独 opt-in）
+export interface FeedbackStatVector {
+  perplexity: number
+  burstiness: number                  // 句长变异系数 cv
+  lexicalDiversity: number            // 词汇多样性 ttr
+  sentenceStarterEntropy: number      // 句首熵
+  structuralParticleDensity: number   // 结构助词密度
+}
+
+export interface FeedbackRecord {
+  id: string                          // 主键：ts+随机
+  ts: number
+  outcome: FeedbackOutcome
+  platform: PlatformKey
+  rewriteMode: RewriteMode
+  model: string
+  confidence: number | null           // auditReport.secondPassResult.confidence
+  tokensUsed: number
+  stats: {
+    original: FeedbackStatVector
+    rewritten: FeedbackStatVector
+  }
+  detections: { p0: number; p1: number; p2: number }  // 改写后剩余检测计数
+}

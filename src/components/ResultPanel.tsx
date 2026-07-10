@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { useResultStore } from '../stores/resultStore'
+import { useSettingsStore } from '../stores/settingsStore'
+import { useInputStore } from '../stores/inputStore'
+import { buildFeedbackRecord, saveFeedback } from '../services/feedback'
 import DiffView from './DiffView'
 
 export default function ResultPanel() {
   const { result, originalText, showDiff, setShowDiff, setShowAuditReport, feedback, setFeedback } = useResultStore()
+  const feedbackCollection = useSettingsStore((s) => s.feedbackCollection)
+  const { platform, rewriteMode } = useInputStore()
   const [copied, setCopied] = useState(false)
 
   if (!result) return null
@@ -15,7 +20,21 @@ export default function ResultPanel() {
   }
 
   const handleFeedback = (type: 'positive' | 'negative') => {
-    setFeedback(feedback === type ? null : type)
+    const isRemoving = feedback === type
+    setFeedback(isRemoving ? null : type)
+    // opt-in 时落库统计向量（不含原文），失败不影响 UI；取消时不保存
+    if (isRemoving || !feedbackCollection || !result) return
+    const record = buildFeedbackRecord({
+      outcome: type,
+      originalText,
+      rewrittenText: result.content,
+      platform,
+      rewriteMode,
+      model: result.model,
+      confidence: result.auditReport?.secondPassResult.confidence ?? null,
+      tokensUsed: result.tokensUsed,
+    })
+    saveFeedback(record).catch(() => {})
   }
 
   return (

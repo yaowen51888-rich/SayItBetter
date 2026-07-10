@@ -27,6 +27,9 @@ export interface SettingsState {
   language: Language
   sidebarCollapsed: boolean
 
+  // === 反馈数据（opt-in） ===
+  feedbackCollection: boolean
+
   // === 版本 ===
   settingsVersion: number
 }
@@ -44,6 +47,7 @@ export const DEFAULT_SETTINGS_OBJECT: SettingsState = {
   theme: 'light',
   language: 'zh-CN',
   sidebarCollapsed: false,
+  feedbackCollection: false,
   settingsVersion: SETTINGS_VERSION,
 }
 
@@ -68,6 +72,9 @@ interface SettingsActions {
   setTheme: (theme: ThemeMode) => void
   setLanguage: (language: Language) => void
   setSidebarCollapsed: (collapsed: boolean) => void
+
+  // 反馈数据
+  setFeedbackCollection: (enabled: boolean) => void
 
   // 数据操作
   exportSettings: (options?: { includeApiKeys?: boolean }) => string
@@ -125,6 +132,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setLanguage: (language) => set({ language }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
 
+      setFeedbackCollection: (feedbackCollection) => set({ feedbackCollection }),
+
       exportSettings: (options = {}) => {
         const state = get()
         const { includeApiKeys = false } = options
@@ -148,6 +157,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
             theme: state.theme,
             language: state.language,
             sidebarCollapsed: state.sidebarCollapsed,
+            feedbackCollection: state.feedbackCollection,
           },
         }
 
