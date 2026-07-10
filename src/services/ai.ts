@@ -79,7 +79,7 @@ async function runHumanizeContent(
   customApiUrl?: string
 ): Promise<HumanizeResultV2> {
   const startTime = Date.now()
-  const resolvedModel = model || DEFAULT_MODELS[provider] || 'gpt-5.4-mini'
+  const resolvedModel = model || DEFAULT_MODELS[provider]
   const globalDeadline = startTime + GLOBAL_TIMEOUT
 
   // 预处理：剥离 markdown 格式语法，避免干扰检测和改写
