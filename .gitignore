@@ -51,3 +51,7 @@ codes.csv
 .codegraph/
 docs/superpowers/
 ts-verify.js
+.gstack/
+.ccusage/
+.codex/
+.opencode/
