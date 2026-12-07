@@ -1,21 +1,39 @@
 import { useState } from 'react'
 import { useResultStore } from '../stores/resultStore'
+import { useInputStore } from '../stores/inputStore'
+import { PLATFORMS } from '../shared/constants'
 import DiffView from './DiffView'
 
+// 回退原因 → 用户可读文案。
+// selfcheck-rejected-fidelity 仅表示自检修复被拒、保留当前结果，不属于内容回退，不在此列。
+const FALLBACK_LABELS: Record<string, string> = {
+  'validation-used-first-rewrite': '多轮改写未通过保真校验，已回退到首轮改写结果',
+  'validation-used-original': '改写结果未通过保真校验，已回退到原文',
+  'postprocess-used-original': '后处理后未通过保真校验，已回退到原文',
+}
+
 export default function ResultPanel() {
-  const { result, originalText, showDiff, setShowDiff, setShowAuditReport, feedback, setFeedback } = useResultStore()
+  const { result, originalText, showDiff, setShowDiff, setShowAuditReport } = useResultStore()
+  const { platform } = useInputStore()
   const [copied, setCopied] = useState(false)
 
   if (!result) return null
+
+  const fidelity = result.auditReport?.fidelity
+  const fallbackLabel =
+    fidelity?.wasFallback && fidelity.fallbackReason
+      ? FALLBACK_LABELS[fidelity.fallbackReason] ?? '校验未通过，结果已回退'
+      : null
+
+  // 平台字数合规：moments 为 Infinity，天然不触发
+  const platformLimit = PLATFORMS[platform]?.maxLength
+  const lengthOverflow =
+    typeof platformLimit === 'number' && result.content.length > platformLimit
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(result.content)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleFeedback = (type: 'positive' | 'negative') => {
-    setFeedback(feedback === type ? null : type)
   }
 
   return (
@@ -46,6 +64,20 @@ export default function ResultPanel() {
           </button>
         </div>
       </div>
+
+      {/* Fallback warning */}
+      {fallbackLabel && (
+        <div className="flex items-center gap-2 px-6 py-3 bg-warning/5 border-b border-hairline text-body-sm text-warning">
+          <span>⚠ {fallbackLabel}。可尝试降低改写强度或更换模型后重试。</span>
+        </div>
+      )}
+
+      {/* Platform length compliance warning */}
+      {lengthOverflow && (
+        <div className="flex items-center gap-2 px-6 py-3 bg-warning/5 border-b border-hairline text-body-sm text-warning">
+          <span>⚠ 当前 {result.content.length} 字，超出{PLATFORMS[platform].name} {platformLimit} 字限制，发布前需删减。</span>
+        </div>
+      )}
 
       {/* Content */}
       {showDiff && originalText ? (
@@ -78,8 +110,11 @@ export default function ResultPanel() {
         <div className="flex gap-6">
           {result.auditReport && (
             <>
-              <div className="stat">
-                <span className="stat-label">可信度</span>
+              <div
+                className="stat"
+                title="基于本工具规则库的检测结果，非第三方 AI 检测器结果"
+              >
+                <span className="stat-label">清洁度</span>
                 <span className={`stat-value ${result.auditReport.secondPassResult.confidence >= 80 ? 'text-accent' : ''}`}>
                   {result.auditReport.secondPassResult.confidence}%
                 </span>
@@ -88,6 +123,15 @@ export default function ResultPanel() {
                 <span className="stat-label">剩余问题</span>
                 <span className="stat-value">{result.auditReport.secondPassResult.remainingIssues}</span>
               </div>
+              {result.candidatesGenerated && result.candidatesGenerated > 1 && (
+                <div
+                  className="stat"
+                  title={`为择优并行生成了 ${result.candidatesGenerated} 个候选，tokens 已计入全部候选消耗`}
+                >
+                  <span className="stat-label">候选</span>
+                  <span className="stat-value">×{result.candidatesGenerated}</span>
+                </div>
+              )}
               <div className="stat">
                 <span className="stat-label">Tokens</span>
                 <span className="stat-value">{result.tokensUsed.toLocaleString()}</span>
@@ -99,26 +143,6 @@ export default function ResultPanel() {
               )}
             </>
           )}
-        </div>
-        <div className="flex gap-1.5">
-          <button
-            onClick={() => handleFeedback('positive')}
-            className={`icon-btn ${feedback === 'positive' ? 'border-success/40 text-success bg-success/5' : ''}`}
-            aria-label="有用"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
-            </svg>
-          </button>
-          <button
-            onClick={() => handleFeedback('negative')}
-            className={`icon-btn ${feedback === 'negative' ? 'border-error/40 text-error bg-error/5' : ''}`}
-            aria-label="无用"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />
-            </svg>
-          </button>
         </div>
       </div>
     </section>

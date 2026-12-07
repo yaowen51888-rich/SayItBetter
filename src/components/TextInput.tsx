@@ -3,7 +3,8 @@ import { useInputStore } from '../stores/inputStore'
 import { marked } from 'marked'
 import { hasMarkdown } from '../services/humanize/markdown-stripper'
 
-const MAX_CHARS = 5000
+// 20000 覆盖公众号（20000）与知乎（10000）长文场景；超 1500 字自动走分块改写管线
+const MAX_CHARS = 20000
 
 const editorBoxClass =
   'w-full min-h-[220px] p-5 border border-hairline rounded-md bg-canvas text-ink text-body-md leading-[1.75] outline-none transition-colors focus:border-accent/60 focus:shadow-[0_0_0_4px_rgba(176,96,48,0.08)] placeholder:text-muted-soft'

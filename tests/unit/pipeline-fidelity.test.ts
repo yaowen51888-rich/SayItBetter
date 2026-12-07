@@ -39,6 +39,7 @@ function createContext(text: string, config: PipelineConfig): PipelineContext {
     detections: [],
     tokensUsed: 0,
     iterations: 0,
+    candidatesGenerated: 0,
     config,
   }
 }
@@ -114,5 +115,44 @@ describe('Pipeline fidelity safeguards', () => {
     expect(result.currentText).toBe(faithfulRewrite)
     expect(result.currentText).toContain('v2.3')
     expect(result.currentText).toContain('2026-06-13')
+  })
+
+  it('passes the previous chunk tail to chunked rewrites for coherence', async () => {
+    // 两段各 900 字，总长 > 1500 触发分块路径，拆成 2 个 chunk
+    const para1 = 'A'.repeat(900)
+    const para2 = 'B'.repeat(900)
+    const original = `${para1}\n\n${para2}`
+
+    // 按 B-run 判别：prompt2 同时含 prevTail（A）与 chunk2（B），若按 A 判会误返回 para1
+    apiClient.callAIAPI.mockImplementation(async (_provider, _model, _key, prompt) =>
+      prompt.includes('B'.repeat(50))
+        ? { text: para2, tokensUsed: 1 }
+        : { text: para1, tokensUsed: 1 },
+    )
+
+    const config = createConfig()
+    const result = await createDefaultPipeline(config).run(createContext(original, config))
+
+    // 第二个 chunk 的 prompt 必须带上第一块原文的结尾（prevTail）
+    expect(apiClient.callAIAPI).toHaveBeenCalledTimes(2)
+    const secondChunkPrompt = apiClient.callAIAPI.mock.calls[1][3] as string
+    expect(secondChunkPrompt).toContain('A'.repeat(100))
+    expect(result.currentText).toBe(original)
+  })
+
+  it('falls back to the original chunk when one chunk rewrite fails', async () => {
+    const para1 = 'A'.repeat(900)
+    const para2 = 'B'.repeat(900)
+    const original = `${para1}\n\n${para2}`
+
+    apiClient.callAIAPI
+      .mockResolvedValueOnce({ text: para1, tokensUsed: 1 })
+      .mockRejectedValueOnce(new Error('chunk 2 API failure'))
+
+    const config = createConfig()
+    const result = await createDefaultPipeline(config).run(createContext(original, config))
+
+    // 第二块失败不拖垮整体：回退该块原文，第一块保留改写
+    expect(result.currentText).toBe(original)
   })
 })

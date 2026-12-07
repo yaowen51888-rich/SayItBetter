@@ -25,15 +25,17 @@ export const DEFAULT_MODELS: Record<string, string> = Object.fromEntries(
   Object.entries(AI_PROVIDERS).map(([key, value]) => [key, value.model])
 )
 
+// 代理路径必须与厂商真实上游路径对齐（/api/<provider>/<上游路径>），
+// nginx 按 location 前缀剥离后原样透传，见 nginx.conf
 const PROXY_PATHS: Record<string, string> = {
   openai: '/openai/v1/chat/completions',
   claude: '/anthropic/v1/messages',
-  qwen: '/qwen/v1/chat/completions',
-  glm: '/glm/v4/chat/completions',
+  qwen: '/qwen/compatible-mode/v1/chat/completions',
+  glm: '/glm/api/paas/v4/chat/completions',
   wenxin: '/wenxin/v2/chat/completions',
   kimi: '/kimi/v1/chat/completions',
   deepseek: '/deepseek/v1/chat/completions',
-  doubao: '/doubao/v3/chat/completions',
+  doubao: '/doubao/api/v3/chat/completions',
   custom: '/custom/v1/chat/completions',
 }
 
@@ -185,6 +187,8 @@ export async function callAIAPI(
   if (isClaude) {
     headers['x-api-key'] = apiKey
     headers['anthropic-version'] = '2024-10-22'
+    // 浏览器直连 Anthropic 必需的 CORS 许可头；经同源 nginx 代理时无副作用
+    headers['anthropic-dangerous-direct-browser-access'] = 'true'
   } else {
     headers['Authorization'] = `Bearer ${apiKey}`
   }

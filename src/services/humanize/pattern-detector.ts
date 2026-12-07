@@ -24,7 +24,8 @@ const DETECTION_RULES: DetectionRule[] = [
     category: 'structure',
     severity: 'P0',
     regex: /(experts believe|studies show|researchers found|many people think|it is widely known)/i,
-    suggestion: '使用具体来源或删除模糊归因',
+    // 不要求"使用具体来源"——模型不知道来源时会编造引用，堵住幻觉注入
+    suggestion: '删除模糊归因，或改为主观表述（如"我认为"）；不要虚构具体来源',
   },
   {
     id: 'exaggerated-significance',

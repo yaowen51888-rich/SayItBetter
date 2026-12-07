@@ -5,8 +5,8 @@ import {
   ProgressEvent,
   TaskRecord,
 } from '../shared/types'
-import { getCache, setCache } from './cache'
-import { generateAuditReport, runDoublePass } from './humanize/audit-report'
+import { getCache, setCache, DEFAULT_TTL_DAYS } from './cache'
+import { generateAuditReport } from './humanize/audit-report'
 import { detectPatterns } from './humanize/pattern-detector'
 import { DEFAULT_MODELS } from './humanize/api-client'
 import {
@@ -86,8 +86,8 @@ async function runHumanizeContent(
   const cleanText = stripMarkdown(input.text)
 
   try {
-    // 1. 检查缓存（用原始输入作为缓存键）
-    const cached = await getCache(input)
+    // 1. 检查缓存（用原始输入 + 提供商维度作为缓存键）
+    const cached = await getCache(input, provider, customApiUrl)
     if (cached) {
       return {
         ...cached.output,
@@ -96,10 +96,7 @@ async function runHumanizeContent(
       }
     }
 
-    // 2. 运行双遍检测（用纯文本）
-    runDoublePass(cleanText, input.platform, input.rewriteMode)
-
-    // 3. 首轮检测，决定管线类型（用纯文本）
+    // 2. 首轮检测，决定管线类型（用纯文本）
     const initialDetections = detectPatterns(cleanText, input.platform)
     const useLight = shouldUseLightPipeline(initialDetections)
 
@@ -127,6 +124,7 @@ async function runHumanizeContent(
       detections: initialDetections,
       tokensUsed: 0,
       iterations: 0,
+      candidatesGenerated: 0,
       config,
     }
 
@@ -147,10 +145,12 @@ async function runHumanizeContent(
       tokensUsed: ctxResult.tokensUsed,
       model: resolvedModel,
       processingTime: Date.now() - startTime,
+      // Best-of-N 成本告知：仅多候选时暴露，UI 据此提示 tokens 含全部候选消耗
+      candidatesGenerated: ctxResult.candidatesGenerated > 1 ? ctxResult.candidatesGenerated : undefined,
     }
 
     // 8. 保存到缓存
-    await setCache(input, output)
+    await setCache(input, output, DEFAULT_TTL_DAYS, provider, customApiUrl)
 
     return output
   } catch (error) {

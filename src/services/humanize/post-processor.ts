@@ -105,7 +105,7 @@ function mergeShortSentences(text: string, maxTotal: number = MERGE_TOTAL_THRESH
 
   while ((match = shortPairRegex.exec(result)) !== null) {
     const first = match[1].trim()
-    const second = match[3] ? match[3].trim() : ''
+    const second = match[2].trim()
     // 安全检查：确保两个部分确实都是短句
     if (first.length > 0 && second.length > 0 && first.length + second.length < maxTotal) {
       const replacement = first + '，' + second + '。'

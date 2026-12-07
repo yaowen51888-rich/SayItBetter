@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateAuditReport, runDoublePass } from '../../src/services/humanize/audit-report'
+import { generateAuditReport } from '../../src/services/humanize/audit-report'
 
 describe('Audit Report', () => {
   it('should generate report with correct structure', () => {
@@ -74,20 +74,27 @@ describe('Audit Report', () => {
     expect(report.fidelity.wasFallback).toBe(true)
     expect(report.fidelity.fallbackReason).toBe('fidelity-check-failed')
   })
-})
 
-describe('Double Pass', () => {
-  it('should run both passes', () => {
-    const text = 'As an AI language model, I can help you leverage this tool.'
-    const result = runDoublePass(text, 'twitter')
+  it('should count issues introduced by the rewrite, not just unfixed originals', () => {
+    // 原文无 AI 痕迹；改写文引入 chatbot disclaimer —— 属于"新引入"而非"未修复"
+    const originalText = '今天天气不错，我去公园散步。'
+    const humanizedText = 'As an AI language model, I can help you leverage this tool.'
 
-    expect(result.firstPass.length).toBeGreaterThan(0)
-    expect(result.vocabularyReplacements).toBeDefined()
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    expect(report.secondPassResult.introducedIssues).toBeGreaterThan(0)
+    expect(report.secondPassResult.remainingIssues).toBe(report.secondPassResult.introducedIssues)
+    expect(report.secondPassResult.confidence).toBeLessThan(100)
   })
 
-  it('should use light rewrite mode by default for vocabulary replacement', () => {
-    const result = runDoublePass('A robust and seamless system is useful.', 'linkedin')
+  it('should report zero introduced issues when rewrite stays clean', () => {
+    const originalText = 'As an AI language model, I can help you leverage this tool.'
+    const humanizedText = 'I can help you use this tool.'
 
-    expect(result.vocabularyReplacements.filter((item) => item.tier === 2)).toHaveLength(0)
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    expect(report.secondPassResult.introducedIssues).toBe(0)
+    expect(report.secondPassResult.remainingIssues).toBe(0)
+    expect(report.secondPassResult.confidence).toBe(100)
   })
 })

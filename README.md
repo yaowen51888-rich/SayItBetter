@@ -34,7 +34,7 @@
 **体验与工程**
 
 - **管线进度跟踪** — 实时显示各阶段（检测 → 改写 → 审计）进度
-- **断点续跑** — 任务持久化到 IndexedDB，刷新或中断后可恢复
+- **自动恢复** — 任务持久化到 IndexedDB，刷新后自动重新处理未完成任务（从头重跑，非增量续算）
 - **响应缓存** — 相同输入不重复调用 API
 - **多 API 配置** — 可保存多个 API Profile 并快速切换
 - **历史记录** — 本地保存历次改写，可回溯
@@ -144,7 +144,7 @@ npm run preview
 | 构建 | Vite 6 |
 | 样式 | Tailwind CSS 3 |
 | 状态管理 | Zustand |
-| AI SDK | Vercel AI SDK（`ai`、`@ai-sdk/openai`、`@ai-sdk/anthropic`） |
+| AI 调用 | 原生 fetch（OpenAI 兼容 / Anthropic Messages 双格式） |
 | 持久化 | IndexedDB（任务/历史） |
 | Markdown | marked |
 | 测试 | Vitest + jsdom |

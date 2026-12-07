@@ -35,6 +35,8 @@ export interface PipelineContext {
   detections: PatternDetection[]
   tokensUsed: number
   iterations: number
+  /** Best-of-N 并行生成的候选数量（用于成本告知；单候选为 1） */
+  candidatesGenerated: number
   fallbackReason?: string
   config: PipelineConfig
 }
@@ -174,6 +176,7 @@ class RewriteStage implements PipelineStage {
     ctx.currentText = bestText
     ctx.tokensUsed += bestTokensUsed
     ctx.iterations = 1
+    ctx.candidatesGenerated = N
 
     // 迭代改写
     while (ctx.iterations < config.maxIterations) {
@@ -207,15 +210,19 @@ class RewriteStage implements PipelineStage {
     const chunks = splitIntoChunks(ctx.originalText)
     const issuesStr = formatDetectedIssues(detections)
 
-    // 并行处理各 chunk
-    const chunkPromises = chunks.map((chunk) => {
-      const prompt = buildChunkPrompt({ ...input, text: chunk }, chunk, '', issuesStr)
+    // 并行处理各 chunk：
+    // - prevTail 传原文上一块的结尾，跨块保持人称/语气/指代连贯（并行下拿不到改写后文本，原文结尾即足够的风格锚点）
+    // - 单块失败回退该块原文，不拖垮整体（与单块路径 Best-of-N 的容错策略一致）
+    const chunkPromises = chunks.map((chunk, i) => {
+      const prevTail = i > 0 ? chunks[i - 1].slice(-120) : ''
+      const prompt = buildChunkPrompt({ ...input, text: chunk }, chunk, prevTail, issuesStr)
       return callAIAPI(config.provider, config.model, config.apiKey, prompt, timeout, undefined, undefined, undefined, config.globalDeadline, config.abortSignal, config.customApiUrl)
+        .catch(() => null)
     })
 
     const chunkResults = await Promise.all(chunkPromises)
-    ctx.tokensUsed += chunkResults.reduce((sum, r) => sum + r.tokensUsed, 0)
-    ctx.currentText = chunkResults.map((r) => r.text).join('\n\n')
+    ctx.tokensUsed += chunkResults.reduce((sum, r) => sum + (r?.tokensUsed || 0), 0)
+    ctx.currentText = chunks.map((chunk, i) => chunkResults[i]?.text ?? chunk).join('\n\n')
     ctx.firstRewriteText = ctx.currentText
     ctx.iterations = 1
 

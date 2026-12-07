@@ -1,6 +1,5 @@
 import { detectPatterns } from './pattern-detector'
-import { replaceVocabulary } from './vocabulary-replacer'
-import { AuditReport, PatternDetection, RewriteMode } from '../../shared/types'
+import { AuditReport, RewriteMode } from '../../shared/types'
 import { PLATFORM_STRICTNESS } from '../../shared/constants'
 import { validateFidelity } from './fidelity-validator'
 
@@ -10,17 +9,6 @@ export interface AuditInput {
   platform: string
   rewriteMode?: RewriteMode
   fallbackReason?: string
-}
-
-export interface DoublePassResult {
-  firstPass: PatternDetection[]
-  secondPass: PatternDetection[]
-  vocabularyReplacements: Array<{
-    original: string
-    replacement: string
-    tier: number
-    position: number
-  }>
 }
 
 /**
@@ -82,11 +70,19 @@ export function generateAuditReport(input: AuditInput): AuditReport {
   const rewriteSummary =
     `检测到 ${firstPass.length} 个 AI 写作模式，已修复 ${fixedCount} 个，剩余 ${remainingCount} 个。`
 
-  // 基于平台严格度的动态可信度计算
+  // 新引入：第二遍中不属于第一遍的检测项（原问题被换了个写法，或改写制造的新痕迹）
+  const firstPassKeys = new Set(
+    firstPass.map((d) => `${d.patternId}:${d.matchedText}`),
+  )
+  const introducedIssues = secondPass.filter(
+    (d) => !firstPassKeys.has(`${d.patternId}:${d.matchedText}`),
+  ).length
+
+  // 置信度与剩余问题均按最终文本的实际检测结果计算（含新引入），而非仅追踪原始问题
   const weights = getPlatformWeights(input.platform)
-  const remainingP0 = issuesFound.filter((i) => !i.wasFixed && i.severity === 'P0').length
-  const remainingP1 = issuesFound.filter((i) => !i.wasFixed && i.severity === 'P1').length
-  const remainingP2 = issuesFound.filter((i) => !i.wasFixed && i.severity === 'P2').length
+  const remainingP0 = secondPass.filter((d) => d.severity === 'P0').length
+  const remainingP1 = secondPass.filter((d) => d.severity === 'P1').length
+  const remainingP2 = secondPass.filter((d) => d.severity === 'P2').length
 
   const penalty = remainingP0 * weights.p0 + remainingP1 * weights.p1 + remainingP2 * weights.p2
   const confidence = Math.max(0, Math.min(100, 100 - penalty))
@@ -107,29 +103,9 @@ export function generateAuditReport(input: AuditInput): AuditReport {
       fallbackReason: input.fallbackReason,
     },
     secondPassResult: {
-      remainingIssues: remainingCount,
+      remainingIssues: secondPass.length,
+      introducedIssues,
       confidence,
     },
-  }
-}
-
-/**
- * 执行双遍检测
- *
- * - 第一遍：detectPatterns(text) + replaceVocabulary(text)
- * - 第二遍：detectPatterns(词汇替换后的文本)
- *
- * @param text 待检测文本
- * @param platform 目标平台（预留，暂未使用）
- */
-export function runDoublePass(text: string, platform: string, rewriteMode: RewriteMode = 'light'): DoublePassResult {
-  const firstPass = detectPatterns(text, platform)
-  const vocabResult = replaceVocabulary(text, platform, rewriteMode)
-  const secondPass = detectPatterns(vocabResult.text, platform)
-
-  return {
-    firstPass,
-    secondPass,
-    vocabularyReplacements: vocabResult.replacements,
   }
 }

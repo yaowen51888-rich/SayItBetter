@@ -13,15 +13,15 @@ vi.mock('../../src/services/tasks', () => taskStore)
 vi.mock('../../src/services/cache', () => ({
   getCache: vi.fn().mockResolvedValue(null),
   setCache: vi.fn().mockResolvedValue(undefined),
+  DEFAULT_TTL_DAYS: 7,
 }))
 
 vi.mock('../../src/services/humanize/audit-report', () => ({
   generateAuditReport: vi.fn(() => ({
     issuesFound: [],
     rewriteSummary: 'ok',
-    secondPassResult: { remainingIssues: 0, confidence: 100 },
+    secondPassResult: { remainingIssues: 0, introducedIssues: 0, confidence: 100 },
   })),
-  runDoublePass: vi.fn(),
 }))
 
 vi.mock('../../src/services/humanize/pattern-detector', () => ({

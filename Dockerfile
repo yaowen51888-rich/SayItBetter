@@ -7,6 +7,9 @@ COPY package*.json ./
 RUN npm ci
 
 # 拷源码并构建（产物输出到 dist/）
+# 浏览器直连厂商 API 会被 CORS 拦截，构建期固定走容器内 nginx 同源代理（nginx.conf 已配各厂商反代）
+# 注意：必须在构建阶段设置，Vite 在 build 时内联该变量；docker-compose 的 env_file 是运行时变量，不生效
+ENV VITE_API_PROXY_URL=/api
 COPY . .
 RUN npm run build
 

@@ -51,7 +51,10 @@ export interface AuditReport {
     fallbackReason?: string
   }
   secondPassResult: {
+    /** 最终文本中仍被检测到的问题总数（= 原问题未修复 + 改写新引入） */
     remainingIssues: number
+    /** 改写后新引入的问题数（第一遍中不存在、第二遍中新出现的检测项） */
+    introducedIssues: number
     confidence: number
   }
 }
@@ -63,6 +66,8 @@ export interface HumanizeResultV2 {
   model: string
   cached?: boolean
   processingTime?: number
+  /** Best-of-N 并行生成的候选数量（>1 时 tokens 已计入全部候选消耗） */
+  candidatesGenerated?: number
 }
 
 export interface ToneConfig {

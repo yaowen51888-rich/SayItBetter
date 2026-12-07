@@ -137,8 +137,15 @@ export default function AuditReportModal() {
             <h3 className="mb-2 text-sm font-semibold text-brand-teal">二遍审计结果</h3>
             <div className="flex justify-between text-sm text-body">
               <span>剩余问题: {auditReport.secondPassResult.remainingIssues}</span>
-              <span>去 AI 可信度: {auditReport.secondPassResult.confidence}%</span>
+              <span className={(auditReport.secondPassResult.introducedIssues ?? 0) > 0 ? 'text-error' : undefined}>
+                新引入: {auditReport.secondPassResult.introducedIssues ?? 0}
+              </span>
+              <span>去痕清洁度: {auditReport.secondPassResult.confidence}%</span>
             </div>
+            <p className="mt-2 text-xs text-muted">
+              清洁度与剩余问题均基于本工具规则库检测，非第三方 AI 检测器结果；
+              「新引入」指改写后新检测到的问题，「已修复」指该表述不再被规则库检测到。
+            </p>
           </div>
         </div>
       </div>

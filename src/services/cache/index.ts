@@ -13,8 +13,12 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 /**
  * Get a cached entry if it exists and is not expired
  */
-export async function getCache(input: HumanizeInput): Promise<CacheEntryV2 | null> {
-  const key = generateCacheKey(input)
+export async function getCache(
+  input: HumanizeInput,
+  provider?: string,
+  customApiUrl?: string,
+): Promise<CacheEntryV2 | null> {
+  const key = generateCacheKey(input, provider, customApiUrl)
 
   try {
     const entry = await dbStorage.get<CacheEntryV2>(StoreName.CACHE, key)
@@ -46,9 +50,11 @@ export async function getCache(input: HumanizeInput): Promise<CacheEntryV2 | nul
 export async function setCache(
   input: HumanizeInput,
   output: HumanizeResultV2,
-  ttlDays: number = DEFAULT_TTL_DAYS
+  ttlDays: number = DEFAULT_TTL_DAYS,
+  provider?: string,
+  customApiUrl?: string,
 ): Promise<void> {
-  const key = generateCacheKey(input)
+  const key = generateCacheKey(input, provider, customApiUrl)
   const inputHash = generateInputHash(input.text)
   const now = Date.now()
 
@@ -68,6 +74,8 @@ export async function setCache(
     console.error('Cache set error:', error)
   }
 }
+
+export { DEFAULT_TTL_DAYS }
 
 /**
  * Clear all cache entries

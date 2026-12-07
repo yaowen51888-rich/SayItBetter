@@ -14,4 +14,32 @@ describe('Cache Key Generator', () => {
 
     expect(lightKey).not.toBe(deepKey)
   })
+
+  it('includes provider in the cache key (same model name, different providers)', () => {
+    const input = {
+      text: 'Same draft',
+      platform: 'linkedin' as const,
+      tone: 'professional',
+      model: 'gpt-4o',
+    }
+
+    const openaiKey = generateCacheKey(input, 'openai')
+    const customKey = generateCacheKey(input, 'custom')
+
+    expect(openaiKey).not.toBe(customKey)
+  })
+
+  it('includes custom endpoint in the cache key (same provider, different endpoints)', () => {
+    const input = {
+      text: 'Same draft',
+      platform: 'linkedin' as const,
+      tone: 'professional',
+      model: 'gpt-4o',
+    }
+
+    const keyA = generateCacheKey(input, 'custom', 'https://relay-a.example.com/v1/chat/completions')
+    const keyB = generateCacheKey(input, 'custom', 'https://relay-b.example.com/v1/chat/completions')
+
+    expect(keyA).not.toBe(keyB)
+  })
 })
