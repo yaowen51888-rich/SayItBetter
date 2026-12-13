@@ -144,6 +144,7 @@ async function runHumanizeContent(
       auditReport,
       tokensUsed: ctxResult.tokensUsed,
       model: resolvedModel,
+      platform: input.platform,
       processingTime: Date.now() - startTime,
       // Best-of-N 成本告知：仅多候选时暴露，UI 据此提示 tokens 含全部候选消耗
       candidatesGenerated: ctxResult.candidatesGenerated > 1 ? ctxResult.candidatesGenerated : undefined,

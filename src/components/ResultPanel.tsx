@@ -14,7 +14,7 @@ const FALLBACK_LABELS: Record<string, string> = {
 
 export default function ResultPanel() {
   const { result, originalText, showDiff, setShowDiff, setShowAuditReport } = useResultStore()
-  const { platform } = useInputStore()
+  const selectedPlatform = useInputStore((state) => state.platform)
   const [copied, setCopied] = useState(false)
 
   if (!result) return null
@@ -25,8 +25,10 @@ export default function ResultPanel() {
       ? FALLBACK_LABELS[fidelity.fallbackReason] ?? '校验未通过，结果已回退'
       : null
 
+  // 平台取结果自带的；旧记录没有时才回退到当前选择器。切换下拉不应改变已有结果的字数合规判定
+  const platformInfo = PLATFORMS[result.platform ?? selectedPlatform]
+  const platformLimit = platformInfo?.maxLength
   // 平台字数合规：moments 为 Infinity，天然不触发
-  const platformLimit = PLATFORMS[platform]?.maxLength
   const lengthOverflow =
     typeof platformLimit === 'number' && result.content.length > platformLimit
 
@@ -75,7 +77,7 @@ export default function ResultPanel() {
       {/* Platform length compliance warning */}
       {lengthOverflow && (
         <div className="flex items-center gap-2 px-6 py-3 bg-warning/5 border-b border-hairline text-body-sm text-warning">
-          <span>⚠ 当前 {result.content.length} 字，超出{PLATFORMS[platform].name} {platformLimit} 字限制，发布前需删减。</span>
+          <span>⚠ 当前 {result.content.length} 字，超出{platformInfo?.name} {platformLimit} 字限制，发布前需删减。</span>
         </div>
       )}
 

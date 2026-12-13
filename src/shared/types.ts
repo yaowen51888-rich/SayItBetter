@@ -64,6 +64,8 @@ export interface HumanizeResultV2 {
   auditReport: AuditReport
   tokensUsed: number
   model: string
+  /** 本次改写使用的目标平台。随结果保存，字数合规、文本指纹等平台相关展示不依赖当前选择器 */
+  platform?: PlatformKey
   cached?: boolean
   processingTime?: number
   /** Best-of-N 并行生成的候选数量（>1 时 tokens 已计入全部候选消耗） */
