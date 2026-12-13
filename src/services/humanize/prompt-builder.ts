@@ -100,6 +100,18 @@ function buildRewriteModeRules(mode: RewriteMode): string {
   return `\n${rules[mode]}\n`
 }
 
+/**
+ * 作者文风段。优先级明确写在标题里：文风只管表达习惯，
+ * 不能越过用户为本次运行明确选择的平台规则、语气和改写强度
+ */
+function buildAuthorStyleSection(authorStyle?: string): string {
+  if (!authorStyle) return ''
+  return `\n## 作者文风（在满足平台规则、语气要求和改写强度的前提下尽量保持）
+以下特征提取自作者本人的文字，改写时保持这些表达习惯：
+${authorStyle}
+`
+}
+
 // ========== 统计约束 ==========
 
 function buildStatisticalConstraints(report: StatisticsReport): string {
@@ -219,6 +231,7 @@ export function buildFocusedPrompt(
   const platformRules = getPlatformRules(input.platform)
   const tonePrompt = getTonePrompt(input.tone)
   const rewriteModeRules = buildRewriteModeRules(getRewriteMode(input))
+  const authorStyleSection = buildAuthorStyleSection(input.authorStyle)
 
   // 统计约束只在有 isAISignal 时才追加
   const statsReport = computeStatisticsReport(input.text, input.platform)
@@ -237,7 +250,7 @@ ${platformRules}
 
 ## 语气要求
 ${tonePrompt}
-${rewriteModeRules}
+${authorStyleSection}${rewriteModeRules}
 ${statsConstraints}
 ## 检测到的 AI 痕迹（必须逐条修复，共 ${topIssues.length} 条）
 ${issueList}
@@ -260,6 +273,8 @@ ${input.text}
 
 /**
  * 构建迭代改写 Prompt
+ *
+ * @param authorStyle 作者文风约束行。迭代轮同样要带上，否则多轮改写后文风会漂回通用腔
  */
 export function buildIterationPrompt(
   currentText: string,
@@ -267,15 +282,17 @@ export function buildIterationPrompt(
   iteration: number,
   platform?: string,
   rewriteMode: RewriteMode = 'light',
+  authorStyle?: string,
 ): string {
   const issues = formatDetectedIssues(remainingDetections)
   const statsReport = computeStatisticsReport(currentText, platform)
   const statsConstraints = buildStatisticalConstraints(statsReport)
   const rewriteModeRules = buildRewriteModeRules(rewriteMode)
+  const authorStyleSection = buildAuthorStyleSection(authorStyle)
 
   return `以下文本经过第 ${iteration} 轮改写后仍检测到 AI 痕迹，请进一步修复。
 ${rewriteModeRules}
-${statsConstraints}
+${authorStyleSection}${statsConstraints}
 ## 仍存在的问题
 ${issues}
 
@@ -305,6 +322,7 @@ export function buildChunkPrompt(
   const platformRules = getPlatformRules(input.platform)
   const tonePrompt = getTonePrompt(input.tone)
   const rewriteModeRules = buildRewriteModeRules(getRewriteMode(input))
+  const authorStyleSection = buildAuthorStyleSection(input.authorStyle)
   const statsReport = computeStatisticsReport(chunk, input.platform)
   const statsConstraints = buildStatisticalConstraints(statsReport)
 
@@ -319,7 +337,7 @@ ${platformRules}
 
 ## 语气要求
 ${tonePrompt}
-${rewriteModeRules}
+${authorStyleSection}${rewriteModeRules}
 ${statsConstraints}
 ## 检测到的 AI 痕迹（修复属于当前片段的问题）
 ${detectedIssues}

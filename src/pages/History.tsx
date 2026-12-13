@@ -1,13 +1,20 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useHistoryStore } from '../stores/historyStore'
 import { useAppStore } from '../stores/appStore'
+import { useInputStore } from '../stores/inputStore'
+import { useResultStore } from '../stores/resultStore'
+import { useCompareStore } from '../stores/compareStore'
+import { clearRecoverableTasks } from '../services/tasks'
 import { PLATFORMS } from '../shared/constants'
 import { marked } from 'marked'
 import type { HistoryEntry } from '../shared/types'
 
+const ghostActionClass =
+  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm transition-colors bg-canvas border border-hairline hover:bg-surface-soft text-ink disabled:opacity-40 disabled:cursor-not-allowed'
+
 export default function History() {
   const { entries, isLoading, loadHistory, removeEntry, clearHistory } = useHistoryStore()
-  const { highlightEntryId, setHighlightEntryId } = useAppStore()
+  const { highlightEntryId, setHighlightEntryId, isLoading: isRunning } = useAppStore()
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -29,8 +36,25 @@ export default function History() {
     return () => clearTimeout(timer)
   }, [highlightEntryId, setHighlightEntryId])
 
+  /**
+   * 把历史条目回填到编辑器。useOutput 为 true 时以上一次的改写结果作为新输入，用于逐轮精修。
+   * 只回填不自动运行：运行前用户还可以调整平台、语气、改写强度
+   */
+  const loadIntoEditor = useCallback((entry: HistoryEntry, useOutput: boolean) => {
+    const input = useInputStore.getState()
+    input.setText(useOutput ? entry.output.content : entry.input.text)
+    input.setPlatform(entry.input.platform)
+    input.setTone(entry.input.tone ?? '')
+    input.setRewriteMode(entry.input.rewriteMode ?? 'light')
+    useResultStore.getState().reset()
+    useCompareStore.getState().reset()
+    // 与「新任务」一致：清掉可回填任务，避免刷新后把上一次的结果盖回编辑器下方
+    clearRecoverableTasks().catch(() => {})
+    useAppStore.getState().setPage('home')
+  }, [])
+
   const copyMarkdown = useCallback(async (entry: HistoryEntry) => {
-    const md = `## 原文\n\n${entry.input.text}\n\n---\n\n## 去除AI化结果\n\n${entry.output.content}\n\n---\n\n> 平台: ${PLATFORMS[entry.input.platform as keyof typeof PLATFORMS]?.name || entry.input.platform} | Tokens: ${entry.output.tokensUsed} | 可信度: ${entry.output.auditReport?.secondPassResult.confidence || '-'}%`
+    const md = `## 原文\n\n${entry.input.text}\n\n---\n\n## 去除AI化结果\n\n${entry.output.content}\n\n---\n\n> 平台: ${PLATFORMS[entry.input.platform as keyof typeof PLATFORMS]?.name || entry.input.platform} | Tokens: ${entry.output.tokensUsed} | 清洁度: ${entry.output.auditReport?.secondPassResult.confidence || '-'}%`
     try {
       await navigator.clipboard.writeText(md)
       setCopiedId(entry.id)
@@ -84,8 +108,10 @@ export default function History() {
               entry={entry}
               copied={copiedId === entry.id}
               highlighted={highlightEntryId === entry.id}
+              loadDisabled={isRunning}
               onCopy={copyMarkdown}
               onRemove={removeEntry}
+              onLoad={loadIntoEditor}
             />
           ))}
         </div>
@@ -98,14 +124,19 @@ function HistoryCard({
   entry,
   copied,
   highlighted,
+  loadDisabled,
   onCopy,
   onRemove,
+  onLoad,
 }: {
   entry: HistoryEntry
   copied: boolean
   highlighted: boolean
+  /** 有任务在运行时禁止回填，避免运行中的结果覆盖用户刚载入的内容 */
+  loadDisabled: boolean
   onCopy: (entry: HistoryEntry) => void
   onRemove: (id: string) => void
+  onLoad: (entry: HistoryEntry, useOutput: boolean) => void
 }) {
   const html = marked.parse(entry.output.content, { async: false }) as string
   const platformInfo = PLATFORMS[entry.input.platform as keyof typeof PLATFORMS]
@@ -134,12 +165,28 @@ function HistoryCard({
         </div>
         <div className="flex items-center gap-3">
           <button
+            onClick={() => onLoad(entry, false)}
+            disabled={loadDisabled}
+            title="把这条记录的原文和参数放回编辑器，调整后可重新生成"
+            className={ghostActionClass}
+          >
+            载入原文
+          </button>
+          <button
+            onClick={() => onLoad(entry, true)}
+            disabled={loadDisabled}
+            title="把这条结果当作新的原文，再改写一轮"
+            className={ghostActionClass}
+          >
+            继续改写
+          </button>
+          <button
             onClick={() => onCopy(entry)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm transition-colors ${
+            className={
               copied
-                ? 'bg-success/10 text-success'
-                : 'bg-canvas border border-hairline hover:bg-surface-soft text-ink'
-            }`}
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm bg-success/10 text-success'
+                : ghostActionClass
+            }
           >
             {copied ? (
               <>
@@ -177,7 +224,7 @@ function HistoryCard({
 
       {/* 底部统计 */}
       <div className="flex items-center gap-5 px-8 py-3 border-t border-hairline bg-surface-soft">
-        <Stat label="可信度" value={entry.output.auditReport?.secondPassResult.confidence != null ? `${entry.output.auditReport.secondPassResult.confidence}%` : '-'} />
+        <Stat label="清洁度" value={entry.output.auditReport?.secondPassResult.confidence != null ? `${entry.output.auditReport.secondPassResult.confidence}%` : '-'} />
         <Stat label="Tokens" value={String(entry.output.tokensUsed)} />
         <Stat label="耗时" value={`${((entry.output.processingTime || 0) / 1000).toFixed(1)}s`} />
       </div>

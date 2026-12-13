@@ -1,11 +1,16 @@
 import { useResultStore } from '../stores/resultStore'
+import { useInputStore } from '../stores/inputStore'
+import TextFingerprint from './TextFingerprint'
 
 export default function AuditReportModal() {
-  const { result, showAuditReport, setShowAuditReport } = useResultStore()
+  const { result, originalText, showAuditReport, setShowAuditReport } = useResultStore()
+  const selectedPlatform = useInputStore((state) => state.platform)
 
   if (!showAuditReport || !result?.auditReport) return null
 
   const { auditReport } = result
+  // 平台取结果自带的；旧记录没有时才回退到当前选择器，保证指标阈值与改写时一致
+  const platform = result.platform ?? selectedPlatform
 
   return (
     <div
@@ -44,6 +49,15 @@ export default function AuditReportModal() {
               </span>
             </div>
           </div>
+
+          {/* 文本指纹：改写前后的统计特征对比 */}
+          {originalText && (
+            <TextFingerprint
+              originalText={originalText}
+              rewrittenText={result.content}
+              platform={platform}
+            />
+          )}
 
           {/* Fidelity Audit */}
           {auditReport.fidelity && (

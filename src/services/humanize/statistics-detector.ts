@@ -30,7 +30,8 @@ function getPlatformThresholds(platform?: string): typeof THRESHOLDS {
   return { ...THRESHOLDS, ...override }
 }
 
-const MIN_TEXT_LENGTH = 50
+/** 低于此长度的文本不做统计特征检测（句数太少，指标没有意义） */
+export const MIN_TEXT_LENGTH = 50
 
 // ========== 句子切分 ==========
 

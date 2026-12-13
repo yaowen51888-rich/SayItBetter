@@ -199,7 +199,7 @@ class RewriteStage implements PipelineStage {
 
       if (remainingP0 === 0 && remainingP1 <= 1) break
 
-      const iterationPrompt = buildIterationPrompt(ctx.currentText, currentDetections, ctx.iterations, input.platform, getRewriteMode(input))
+      const iterationPrompt = buildIterationPrompt(ctx.currentText, currentDetections, ctx.iterations, input.platform, getRewriteMode(input), input.authorStyle)
       const iterationResult = await callAIAPI(config.provider, config.model, config.apiKey, iterationPrompt, remainingTime(config.globalDeadline), undefined, undefined, undefined, config.globalDeadline, config.abortSignal, config.customApiUrl)
 
       // 篇幅校验：如果迭代后篇幅缩短超过 15%，放弃本次迭代结果
@@ -247,7 +247,7 @@ class RewriteStage implements PipelineStage {
 
       if (remainingP0 === 0 && remainingP1 <= 1) break
 
-      const iterationPrompt = buildIterationPrompt(ctx.currentText, currentDetections, iterations + 1, input.platform, getRewriteMode(input))
+      const iterationPrompt = buildIterationPrompt(ctx.currentText, currentDetections, iterations + 1, input.platform, getRewriteMode(input), input.authorStyle)
       const iterationResult = await callAIAPI(config.provider, config.model, config.apiKey, iterationPrompt, remainingTime(config.globalDeadline), undefined, undefined, undefined, config.globalDeadline, config.abortSignal, config.customApiUrl)
 
       if (iterationResult.text.length < ctx.currentText.length * 0.85) break

@@ -4,34 +4,43 @@ import PlatformSelector from '../components/PlatformSelector'
 import ToneAdjuster from '../components/ToneAdjuster'
 import RewriteModeSelector from '../components/RewriteModeSelector'
 import { REWRITE_MODE_OPTIONS } from '../shared/constants'
+import type { PlatformKey } from '../shared/constants'
 import ResultPanel from '../components/ResultPanel'
 import AuditReportModal from '../components/AuditReport'
+import ComparePicker from '../components/ComparePicker'
+import ComparePanel from '../components/ComparePanel'
 import { useInputStore } from '../stores/inputStore'
 import { useResultStore } from '../stores/resultStore'
+import { useCompareStore } from '../stores/compareStore'
 import { useAppStore } from '../stores/appStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useHistoryStore } from '../stores/historyStore'
 import { humanizeContent } from '../services/ai'
+import { runPlatformCompare } from '../services/compare'
+import { buildAuthorStylePrompt } from '../services/humanize/author-style'
 import PipelineProgress from '../components/PipelineProgress'
 import { useProgressStore } from '../stores/progressStore'
 import { saveTask, updateTask } from '../services/tasks'
 import { cancelActiveRun } from '../services/ai'
-import type { ProgressEvent, StageName, TaskRecord } from '../shared/types'
+import type { HumanizeInput, ProgressEvent, StageName, TaskRecord } from '../shared/types'
 
 interface HomeProps {
   recoveredTask?: TaskRecord | null
 }
 
 export default function Home({ recoveredTask }: HomeProps) {
-  const { text, platform, tone, rewriteMode, setPlatform, setTone, setRewriteMode } = useInputStore()
+  const { text, platform, tone, rewriteMode, setPlatform, setTone, setRewriteMode, compareOpen, comparePlatforms } = useInputStore()
   const { result, setResult } = useResultStore()
+  // legs 非空即表示当前展示的是一次对比运行
+  const compareVisible = useCompareStore((state) => state.legs.length > 0)
   const progress = useProgressStore()
   const { isLoading, setLoading, setError } = useAppStore()
-  const { apiProfiles, activeProfileId, defaultPlatform, defaultTone, defaultRewriteMode } = useSettingsStore()
+  const { apiProfiles, activeProfileId, defaultPlatform, defaultTone, defaultRewriteMode, authorSamples } = useSettingsStore()
   const { addEntry } = useHistoryStore()
 
   const activeProfile = apiProfiles.find((p) => p.id === activeProfileId)
   const activeRewriteMode = REWRITE_MODE_OPTIONS.find((o) => o.value === rewriteMode)
+  const compareCount = comparePlatforms.length + 1
   const abortControllerRef = useRef<AbortController | null>(null)
   const resumedTaskIdRef = useRef<string | null>(null)
 
@@ -73,6 +82,79 @@ export default function Home({ recoveredTask }: HomeProps) {
     return unsubscribe
   }, [])
 
+  /**
+   * 组装一次改写的完整输入。作者文风随平台提取：同一份样本在不同平台下的约束不同
+   * （例如平台禁用 emoji 时不再提 emoji 习惯）
+   */
+  const buildRunInput = useCallback(
+    (target: PlatformKey): HumanizeInput => ({
+      text,
+      platform: target,
+      tone,
+      rewriteMode,
+      model: activeProfile?.model,
+      authorStyle: buildAuthorStylePrompt(authorSamples, target),
+    }),
+    [text, tone, rewriteMode, activeProfile, authorSamples],
+  )
+
+  /**
+   * 多平台对比：各路并行、相互独立，结果进对比面板。
+   * 不写入任务表——多路 running 任务无法在刷新后逐路恢复，留给刷新恢复逻辑只会误触发重跑
+   */
+  const runCompare = useCallback(
+    async (targets: PlatformKey[]) => {
+      if (!activeProfile) {
+        setError('请先配置 API Key')
+        return
+      }
+
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      setError(null)
+      useResultStore.getState().setResult(null)
+
+      // 先登记各路再进入 loading：两者同一次渲染内生效，管线进度条不会闪现
+      const legInputs = targets.map(buildRunInput)
+      const compare = useCompareStore.getState()
+      compare.reset()
+      compare.start(targets, text)
+      setLoading(true)
+
+      await runPlatformCompare(
+        legInputs,
+        (legInput) =>
+          humanizeContent(
+            legInput,
+            activeProfile.apiKey,
+            activeProfile.provider,
+            activeProfile.model,
+            controller.signal,
+            undefined,
+            undefined,
+            activeProfile.customApiUrl,
+          ),
+        (legInput, outcome) => {
+          compare.apply(legInput.platform, outcome)
+          if (outcome.status === 'done') {
+            addEntry({
+              id: crypto.randomUUID(),
+              timestamp: Date.now(),
+              input: legInput,
+              output: outcome.result,
+            }).catch(() => {})
+          }
+        },
+      )
+
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+      }
+      setLoading(false)
+    },
+    [activeProfile, addEntry, buildRunInput, text, setLoading, setError],
+  )
+
   const runHumanizeTask = useCallback(async (task?: TaskRecord) => {
     // 取消进行中的任务
     if (!task && isLoading && abortControllerRef.current) {
@@ -85,7 +167,7 @@ export default function Home({ recoveredTask }: HomeProps) {
       return
     }
 
-    const taskInput = task?.input ?? { text, platform, tone, rewriteMode, model: activeProfile?.model }
+    const taskInput = task?.input ?? buildRunInput(platform)
     const sourceText = taskInput.text
 
     if (!sourceText.trim()) {
@@ -97,6 +179,15 @@ export default function Home({ recoveredTask }: HomeProps) {
       setError('请先配置 API Key')
       return
     }
+
+    // 勾选了额外平台时走并行对比；刷新恢复的任务始终按单平台重跑
+    if (!task && comparePlatforms.length > 0) {
+      await runCompare([platform, ...comparePlatforms])
+      return
+    }
+
+    // 单平台运行：清掉上一次的对比结果，同一时间只展示最近一次运行
+    useCompareStore.getState().reset()
 
     const taskId = task?.taskId ?? crypto.randomUUID()
     const controller = new AbortController()
@@ -195,7 +286,7 @@ export default function Home({ recoveredTask }: HomeProps) {
       // 保留进度显示 1.5 秒后清除
       setTimeout(() => progress.reset(), 1500)
     }
-  }, [text, platform, tone, rewriteMode, activeProfile, isLoading, setResult, setLoading, setError, addEntry, progress])
+  }, [text, platform, comparePlatforms, activeProfile, isLoading, setResult, setLoading, setError, addEntry, progress, buildRunInput, runCompare])
 
   useEffect(() => {
     if (!recoveredTask || resumedTaskIdRef.current === recoveredTask.taskId) return
@@ -256,9 +347,12 @@ export default function Home({ recoveredTask }: HomeProps) {
                 : ''
             }`}
           >
-            {isLoading ? '取消处理' : '让文案更自然'}
+            {isLoading ? '取消处理' : compareCount > 1 ? `对比生成 ${compareCount} 个平台` : '让文案更自然'}
           </button>
         </div>
+
+        {/* 多平台对比选件：独立整行，避免撑高 controls 网格的对齐 */}
+        {compareOpen && <ComparePicker />}
 
         {/* 改写强度说明：独立成行，避免破坏下拉对齐 */}
         {activeRewriteMode && (
@@ -268,8 +362,8 @@ export default function Home({ recoveredTask }: HomeProps) {
         )}
       </section>
 
-      {/* Loading */}
-      {isLoading && (
+      {/* Loading（对比运行由对比面板自身的「生成中」状态展示进度） */}
+      {isLoading && !compareVisible && (
         <PipelineProgress
           onCancel={() => {
             if (abortControllerRef.current) {
@@ -290,6 +384,7 @@ export default function Home({ recoveredTask }: HomeProps) {
       {/* Results Card */}
       {result && <ResultPanel />}
 
+      <ComparePanel />
       <AuditReportModal />
     </div>
   )

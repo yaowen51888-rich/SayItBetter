@@ -42,4 +42,15 @@ describe('Cache Key Generator', () => {
 
     expect(keyA).not.toBe(keyB)
   })
+
+  it('includes author style in the cache key so toggling the feature regenerates', () => {
+    const baseInput = {
+      text: 'Same draft',
+      platform: 'linkedin' as const,
+    }
+
+    const styledKey = generateCacheKey({ ...baseInput, authorStyle: '- 句子节奏：句子偏短' })
+
+    expect(styledKey).not.toBe(generateCacheKey(baseInput))
+  })
 })

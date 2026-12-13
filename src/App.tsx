@@ -8,6 +8,7 @@ import { useSettingsStore } from './stores/settingsStore'
 import { useInputStore } from './stores/inputStore'
 import { useResultStore } from './stores/resultStore'
 import { useHistoryStore } from './stores/historyStore'
+import { useCompareStore } from './stores/compareStore'
 import { recoverFromRefresh } from './services/ai'
 import { clearRecoverableTasks } from './services/tasks'
 import type { TaskRecord } from './shared/types'
@@ -23,6 +24,7 @@ export default function App() {
   const handleNewTask = () => {
     setText('')
     resetResult()
+    useCompareStore.getState().reset()
     setRecoveredTask(null)
     clearRecoverableTasks().catch(() => {})
   }

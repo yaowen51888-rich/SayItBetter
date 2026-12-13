@@ -39,7 +39,7 @@ export default function ResultPanel() {
   }
 
   return (
-    <section className="bg-surface border border-hairline rounded-lg shadow-soft overflow-hidden">
+    <section id="result-panel" className="bg-surface border border-hairline rounded-lg shadow-soft overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-hairline bg-canvas/35">
         <h2 className="font-display text-title-lg text-ink font-medium">去痕结果</h2>

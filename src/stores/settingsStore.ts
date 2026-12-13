@@ -22,6 +22,10 @@ export interface SettingsState {
   showTokenCount: boolean
   autoSave: boolean
 
+  // === 个人文风 ===
+  /** 作者本人写的样本原文。仅存本地，运行时只提取统计特征，原文不发送给 AI */
+  authorSamples: string
+
   // === 外观与语言 ===
   theme: ThemeMode
   language: Language
@@ -41,6 +45,7 @@ export const DEFAULT_SETTINGS_OBJECT: SettingsState = {
   defaultRewriteMode: 'light',
   showTokenCount: true,
   autoSave: false,
+  authorSamples: '',
   theme: 'light',
   language: 'zh-CN',
   sidebarCollapsed: false,
@@ -63,6 +68,9 @@ interface SettingsActions {
   setDefaultRewriteMode: (rewriteMode: RewriteMode) => void
   setShowTokenCount: (show: boolean) => void
   setAutoSave: (autoSave: boolean) => void
+
+  // 个人文风
+  setAuthorSamples: (samples: string) => void
 
   // 外观与语言
   setTheme: (theme: ThemeMode) => void
@@ -120,6 +128,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setDefaultRewriteMode: (defaultRewriteMode) => set({ defaultRewriteMode }),
       setShowTokenCount: (showTokenCount) => set({ showTokenCount }),
       setAutoSave: (autoSave) => set({ autoSave }),
+      setAuthorSamples: (authorSamples) => set({ authorSamples }),
 
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -145,6 +154,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
             defaultRewriteMode: state.defaultRewriteMode,
             showTokenCount: state.showTokenCount,
             autoSave: state.autoSave,
+            authorSamples: state.authorSamples,
             theme: state.theme,
             language: state.language,
             sidebarCollapsed: state.sidebarCollapsed,

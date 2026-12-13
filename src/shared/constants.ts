@@ -187,6 +187,12 @@ export const PLATFORMS = {
 
 export type PlatformKey = keyof typeof PLATFORMS
 
+/**
+ * 多平台对比的上限（含主平台）。
+ * 每多一个平台就是一次完整管线（含 Best-of-N），并行路数过多既费 token 也容易触发厂商限流
+ */
+export const MAX_COMPARE_PLATFORMS = 4
+
 // ========== 平台严格度 ==========
 
 export const PLATFORM_STRICTNESS: Record<PlatformKey, 'strict' | 'standard' | 'loose'> = {

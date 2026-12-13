@@ -357,6 +357,75 @@ body {
   color: #f59e0b;
 }
 
+/* ========== 多平台对比 ========== */
+
+/* 选件行：独立于 controls 网格的整行，不参与各下拉的底部对齐 */
+.compare-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  padding: 14px 32px 16px;
+  border-top: 1px dashed #ddd8d0;
+  background: color-mix(in srgb, #f9f5ee 35%, #fdfbf7);
+}
+
+.compare-picker-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+  color: #7a746c;
+}
+
+.compare-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compare-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid #ddd8d0;
+  background: #fdfbf7;
+  color: #4a4440;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.compare-chip:hover:not(:disabled) { border-color: #7a746c; }
+
+.compare-chip-active,
+.compare-chip-active:hover:not(:disabled) {
+  background: #b06030;
+  border-color: #b06030;
+  color: #fdfbf7;
+}
+
+.compare-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.compare-picker-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #7a746c;
+}
+
+/* 结果列之间用 1px 底色缝隙分隔；列数随视口宽度自适应 */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1px;
+  background: #eae5dd;
+}
+
 /* ========== Buttons ========== */
 
 .btn {

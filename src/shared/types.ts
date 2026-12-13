@@ -103,6 +103,11 @@ export interface HumanizeInput {
   model?: string
   enableDoublePass?: boolean
   rewriteMode?: RewriteMode
+  /**
+   * 作者文风约束行（由设置页的样本在本地提取，见 author-style.ts）。
+   * 随输入一起保存：历史可回放，缓存键也随之隔离——开关文风不会命中旧缓存
+   */
+  authorStyle?: string
 }
 
 export interface HistoryEntry {
@@ -120,6 +125,21 @@ export interface CacheEntryV2 {
   createdAt: number
   expiresAt: number
   hitCount: number
+}
+
+// ========== 多平台对比 ==========
+
+/** 单路对比的结果状态：done 之外的都视为该路没有可用结果 */
+export type CompareOutcome =
+  | { status: 'done'; result: HumanizeResultV2 }
+  | { status: 'failed'; error: string }
+  | { status: 'cancelled' }
+
+export interface CompareLeg {
+  platform: PlatformKey
+  status: 'running' | CompareOutcome['status']
+  result?: HumanizeResultV2
+  error?: string
 }
 
 // ========== 统计特征检测类型 ==========

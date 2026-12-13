@@ -7,16 +7,17 @@ import { HumanizeInput } from '../../shared/types'
 
 /**
  * Generate a cache key from humanize input
- * Hash of text+platform+tone+model+rewriteMode+provider+customApiUrl, base64url encoded, 32 chars
+ * Hash of text+platform+tone+model+rewriteMode+authorStyle+provider+customApiUrl, base64url encoded, 32 chars
  *
  * provider/customApiUrl 必须参与键：同名模型跨厂商（或跨自定义端点）输出不同，不区分会串缓存
+ * authorStyle 必须参与键：开关个人文风后，同一段文本应当重新生成而不是命中旧缓存
  */
 export function generateCacheKey(
   input: HumanizeInput,
   provider?: string,
   customApiUrl?: string,
 ): string {
-  const data = `${input.text}:${input.platform}:${input.tone ?? ''}:${input.model ?? ''}:${input.rewriteMode ?? 'light'}:${provider ?? ''}:${customApiUrl ?? ''}`
+  const data = `${input.text}:${input.platform}:${input.tone ?? ''}:${input.model ?? ''}:${input.rewriteMode ?? 'light'}:${input.authorStyle ?? ''}:${provider ?? ''}:${customApiUrl ?? ''}`
   const hash = simpleHash(data)
   return base64urlEncode(hash).slice(0, 32)
 }

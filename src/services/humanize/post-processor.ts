@@ -31,6 +31,15 @@ const PLATFORM_POST_CONFIG: Record<string, {
 const DEFAULT_POST_CONFIG = PLATFORM_POST_CONFIG.linkedin
 
 /**
+ * 平台是否允许保留 emoji（后处理会裁掉超出上限的部分）
+ * 未指定平台时按允许处理，供设置页预览等无平台语境的场景使用
+ */
+export function platformAllowsEmoji(platform?: string): boolean {
+  if (!platform) return true
+  return (PLATFORM_POST_CONFIG[platform] || DEFAULT_POST_CONFIG).maxEmojiCount > 0
+}
+
+/**
  * 句式操控主入口
  */
 export function postProcess(
