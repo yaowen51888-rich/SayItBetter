@@ -10,7 +10,11 @@ const detector = vi.hoisted(() => ({
   detectPatterns: vi.fn(),
 }))
 
-vi.mock('../../src/services/humanize/api-client', () => apiClient)
+// 只替换网络调用；isAbortError 等纯函数沿用真实实现
+vi.mock('../../src/services/humanize/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/services/humanize/api-client')>()),
+  callAIAPI: apiClient.callAIAPI,
+}))
 vi.mock('../../src/services/humanize/pattern-detector', () => detector)
 
 import { createDefaultPipeline } from '../../src/services/humanize/pipeline'
@@ -154,5 +158,52 @@ describe('Pipeline fidelity safeguards', () => {
 
     // 第二块失败不拖垮整体：回退该块原文，第一块保留改写
     expect(result.currentText).toBe(original)
+  })
+})
+
+describe('Pipeline cancel propagation', () => {
+  const abortError = () => new DOMException('请求已取消', 'AbortError')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    detector.detectPatterns.mockReturnValue([])
+  })
+
+  it('propagates a user cancel during best-of-N instead of reporting all candidates failed', async () => {
+    // 截止时间充足时走 3 候选并行路径
+    const config = { ...createConfig(), globalDeadline: Date.now() + 70_000 }
+    apiClient.callAIAPI.mockRejectedValue(abortError())
+
+    const promise = createDefaultPipeline(config).run(createContext('Original draft.', config))
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('propagates a user cancel during the self-check fix instead of swallowing it', async () => {
+    // 三条 P0：扣 45 分，加上长度比奖励 5 分仍为 60 < 75，才会真正发起自检修复调用
+    const criticalDetections: PatternDetection[] = [0, 1, 2].map((i) => ({
+      patternId: `critical-${i}`,
+      category: 'style' as const,
+      severity: 'P0' as const,
+      matchedText: `AI phrase ${i}`,
+      position: [i * 14, i * 14 + 13] as [number, number],
+      suggestion: `revise phrase ${i}`,
+    }))
+    const faithfulRewrite = 'We shipped v2.3 on 2026-06-13 to 42 early users.'
+
+    apiClient.callAIAPI
+      .mockResolvedValueOnce({ text: faithfulRewrite, tokensUsed: 12 })
+      .mockRejectedValueOnce(abortError())
+    detector.detectPatterns
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce(criticalDetections)
+      .mockReturnValueOnce(criticalDetections)
+
+    const config = createConfig()
+    const promise = createDefaultPipeline(config).run(
+      createContext('We shipped v2.3 on 2026-06-13 to 42 users.', config),
+    )
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

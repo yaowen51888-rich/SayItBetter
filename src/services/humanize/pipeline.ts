@@ -1,5 +1,5 @@
 import { HumanizeInput, AIProvider, PatternDetection, ProgressEvent, StageName } from '../../shared/types'
-import { callAIAPI } from './api-client'
+import { callAIAPI, isAbortError } from './api-client'
 import { buildFocusedPrompt, buildIterationPrompt, buildChunkPrompt, formatDetectedIssues } from './prompt-builder'
 import { validateResult, validateLength } from './validator'
 import { detectPatterns } from './pattern-detector'
@@ -84,6 +84,14 @@ function remainingTime(deadline: number): number {
   return Math.max(deadline - Date.now(), 5000)
 }
 
+/**
+ * 容错分支共用的错误过滤：普通失败降级为 null 交给调用方兜底，用户取消原样抛出
+ */
+function rethrowIfCancelled(error: unknown): null {
+  if (isAbortError(error)) throw error
+  return null
+}
+
 // ========== Stage 实现 ==========
 
 /**
@@ -144,7 +152,7 @@ class RewriteStage implements PipelineStage {
       const results = await Promise.all(
         variants.map(({ prompt, temp }) =>
           callAIAPI(config.provider, config.model, config.apiKey, prompt, perCandidateTimeout, undefined, undefined, temp, config.globalDeadline, config.abortSignal, config.customApiUrl)
-            .catch(() => null) // 单个候选失败不阻断
+            .catch(rethrowIfCancelled) // 单个候选失败不阻断，但用户取消必须向上传递
         )
       )
 
@@ -217,7 +225,7 @@ class RewriteStage implements PipelineStage {
       const prevTail = i > 0 ? chunks[i - 1].slice(-120) : ''
       const prompt = buildChunkPrompt({ ...input, text: chunk }, chunk, prevTail, issuesStr)
       return callAIAPI(config.provider, config.model, config.apiKey, prompt, timeout, undefined, undefined, undefined, config.globalDeadline, config.abortSignal, config.customApiUrl)
-        .catch(() => null)
+        .catch(rethrowIfCancelled)
     })
 
     const chunkResults = await Promise.all(chunkPromises)
@@ -362,8 +370,9 @@ class SelfCheckStage implements PipelineStage {
       } else {
         ctx.fallbackReason = 'selfcheck-rejected-fidelity'
       }
-    } catch {
-      // 自检修复失败不影响最终结果
+    } catch (error) {
+      // 自检修复失败不影响最终结果，但用户取消必须向上传递（否则任务卡在 running，刷新后会被自动重跑）
+      rethrowIfCancelled(error)
     }
 
     return ctx

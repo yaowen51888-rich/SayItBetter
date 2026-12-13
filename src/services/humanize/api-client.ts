@@ -102,17 +102,25 @@ function buildClaudeRequestBody(model: string, prompt: string, maxTokens: number
 }
 
 /**
- * 判断错误是否可重试（超时、429、5xx）
+ * 判断错误是否可重试（429、5xx、网络错误）
+ * 超时不在此列：见 callAIAPI 的超时分支说明
  */
 function isRetryableError(error: unknown): boolean {
   if (error instanceof Error) {
-    if (error.message.includes('请求超时')) return true
     if (error.message.includes('AI API error: 429')) return true
     if (error.message.includes('AI API error: 5')) return true
     if (error.message.includes('Failed to fetch')) return true
     if (error.message.includes('NetworkError')) return true
   }
   return false
+}
+
+/**
+ * 是否为用户取消导致的中止（callAIAPI 对外统一的取消错误形态）
+ * 管线里的 catch 分支必须原样抛出这类错误，否则取消会被吞掉或误报成失败
+ */
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
 }
 
 /**
@@ -273,14 +281,18 @@ export async function callAIAPI(
     } catch (error) {
       clearTimeout(timeoutId)
       externalSignal?.removeEventListener('abort', onExternalAbort)
-      const isAbort = error instanceof DOMException && error.name === 'AbortError'
 
-      if (isAbort) {
-        lastError = new Error('请求超时，请检查网络连接或尝试更短的文本')
-      } else {
-        lastError = error instanceof Error ? error : new Error(String(error))
+      // abort(reason) 会让 fetch 以该 reason 拒绝（不是 DOMException），所以按信号来源判断中止类型
+      if (externalSignal?.aborted) {
+        // 用户取消：不重试，以统一的 AbortError 形态结束
+        throw new DOMException('请求已取消', 'AbortError')
+      }
+      if (controller.signal.aborted) {
+        // 本次尝试超时。重试大概率再次超时并成倍拉长等待，直接给出可读提示
+        throw new Error('请求超时，请检查网络连接或尝试更短的文本')
       }
 
+      lastError = error instanceof Error ? error : new Error(String(error))
       if (isRetryableError(lastError) && attempt < maxRetries) {
         continue
       }
