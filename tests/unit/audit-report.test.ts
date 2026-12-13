@@ -75,6 +75,55 @@ describe('Audit Report', () => {
     expect(report.fidelity.fallbackReason).toBe('fidelity-check-failed')
   })
 
+  it('should not drop confidence to 0 on strict platforms with few issues', () => {
+    const originalText = '首先，A。其次，B。最后，C。'
+    const humanizedText = '首先，A。其次，B。最后，C。'
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    expect(report.secondPassResult.confidence).toBeGreaterThan(0)
+    expect(report.secondPassResult.confidence).toBeLessThanOrEqual(100)
+  })
+
+  it('should not mark issue as fixed when patternId still exists with different text', () => {
+    const originalText = '此外，这个方法很有效。'
+    const humanizedText = '另外，这个方法很有效。'
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    const connectorIssue = report.issuesFound.find((i) => i.original.includes('此外'))
+    expect(connectorIssue?.wasFixed).toBe(false)
+  })
+
+  it('should report new issues introduced in secondPass', () => {
+    const originalText = '今天天气不错。'
+    const humanizedText = '今天天气不错。此外，温度适宜。'
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    expect(report.newIssues.length).toBeGreaterThan(0)
+    expect(report.newIssues.some((i) => i.matchedText.includes('此外'))).toBe(true)
+  })
+
+  it('should count new issues in remainingIssues (aligned with confidence)', () => {
+    const originalText = '今天天气不错。'
+    const humanizedText = '今天天气不错。此外，温度适宜。'
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    // firstPass 无问题，但 secondPass 新增 ai-connector-words → remainingIssues 应包含它
+    expect(report.secondPassResult.remainingIssues).toBeGreaterThanOrEqual(1)
+  })
+
+  it('should include voice quality scores', () => {
+    const originalText = '首先，A。其次，B。最后，C。'
+    const humanizedText = 'A。B。C。'
+    const report = generateAuditReport({ originalText, humanizedText, platform: 'twitter' })
+
+    expect(report.voiceQuality).toBeDefined()
+    expect(report.voiceQuality.rhythm).toBeGreaterThanOrEqual(0)
+    expect(report.voiceQuality.rhythm).toBeLessThanOrEqual(100)
+    expect(report.voiceQuality.directness).toBeGreaterThanOrEqual(0)
+    expect(report.voiceQuality.authenticity).toBeGreaterThanOrEqual(0)
+    expect(report.voiceQuality.conciseness).toBeGreaterThanOrEqual(0)
+  })
+
   it('should count issues introduced by the rewrite, not just unfixed originals', () => {
     // 原文无 AI 痕迹；改写文引入 chatbot disclaimer —— 属于"新引入"而非"未修复"
     const originalText = '今天天气不错，我去公园散步。'

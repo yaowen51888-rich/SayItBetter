@@ -76,6 +76,13 @@ function getTonePrompt(toneId?: string): string {
   return tone?.prompt || ''
 }
 
+function buildDeletionConstraints(mode: RewriteMode): string {
+  if (mode === 'light') {
+    return `**严禁删减原文内容、段落或句子**——只能改写，不能省略。输出字数不得少于原文的 90%`
+  }
+  return `可以删除明显的 AI filler（总结句、空洞形容词、机械过渡词），但不得删除核心事实、数据、专有名词和用户原意。输出字数建议不少于原文的 75%，允许因删除 filler 而低于 90%`
+}
+
 function buildRewriteModeRules(mode: RewriteMode): string {
   const rules: Record<RewriteMode, string> = {
     light: `## 改写强度：轻度润色（默认）
@@ -204,7 +211,7 @@ ${input.text}
 ## 输出要求
 1. 修复上述所有检测到的问题
 2. 保持原文核心信息和观点不变
-3. **严禁删减原文内容、段落或句子**——只能改写，不能省略。输出字数不得少于原文的 90%
+3. ${buildDeletionConstraints(getRewriteMode(input))}
 4. 不要添加新的 AI 痕迹（如总结句、空洞形容词），但正常的过渡词和连接语可以保留
 5. 输出只包含改写后的纯文本，不要解释修改原因
 6. 不要添加标题、编号或 markdown 格式
@@ -262,7 +269,7 @@ ${input.text}
 ## 输出要求
 1. 修复上述所有检测到的问题
 2. 保持原文核心信息和观点不变
-3. **严禁删减原文内容、段落或句子**——只能改写，不能省略。输出字数不得少于原文的 90%
+3. ${buildDeletionConstraints(getRewriteMode(input))}
 4. 不要添加新的 AI 痕迹（如总结句、空洞形容词），但正常的过渡词和连接语可以保留
 5. 输出只包含改写后的纯文本，不要解释修改原因
 6. 不要添加标题、编号或 markdown 格式
@@ -303,7 +310,7 @@ ${currentText}
 ## 输出要求
 1. 修复上述剩余问题
 2. 保持内容自然流畅
-3. **严禁删减段落或句子**——只能改写措辞，不能省略内容。输出字数不得少于当前文本的 90%
+3. ${buildDeletionConstraints(rewriteMode)}
 4. 输出纯文本，不要解释
 5. 保留所有段落，段落之间用空行分隔
 
@@ -349,7 +356,7 @@ ${chunk}
 ## 输出要求
 1. 修复检测到的 AI 痕迹
 2. 保持与前文的语气和风格一致
-3. **严禁删减原文内容或段落**——只能改写，不能省略。输出字数不得少于原文的 90%
+3. ${buildDeletionConstraints(getRewriteMode(input))}
 4. 输出只包含改写后的纯文本
 5. 不要添加标题、编号或 markdown 格式
 6. 保留原文的所有段落，段落之间用空行分隔

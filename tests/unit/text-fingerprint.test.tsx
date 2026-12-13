@@ -64,6 +64,22 @@ describe('TextFingerprint', () => {
     expect(firstStrip.getAttribute('aria-label')).toContain('共 200 句')
   })
 
+  it('shows an unmeasured mark instead of a fake zero when a metric does not apply', async () => {
+    // 检测器对短中文文本（不足 200 个汉字）不测算词熵，只返回占位的 0
+    const container = await render(
+      <TextFingerprint originalText={UNIFORM} rewrittenText={VARIED} platform="zhihu" />,
+    )
+
+    const row = Array.from(container.querySelectorAll('tbody tr')).find((tr) =>
+      tr.textContent?.includes('用词熵值'),
+    )!
+    const cells = row.querySelectorAll('td')
+    expect(cells[1].textContent).toContain('未测')
+    expect(cells[2].textContent).toContain('未测')
+    expect(row.textContent).not.toContain('0.00')
+    expect(row.querySelector('[data-ai-signal]')).toBeNull()
+  })
+
   it('skips the comparison for texts too short to be meaningful', async () => {
     const container = await render(
       <TextFingerprint originalText="太短的原文。" rewrittenText="同样很短的结果。" />,

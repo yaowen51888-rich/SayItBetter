@@ -31,11 +31,19 @@ export interface ApiProfile {
 
 export interface AuditReport {
   issuesFound: Array<{
+    patternId: string
     category: 'vocabulary' | 'structure' | 'style'
     severity: 'P0' | 'P1' | 'P2'
     original: string
     suggestion: string
     wasFixed: boolean
+  }>
+  newIssues: Array<{
+    patternId: string
+    category: 'vocabulary' | 'structure' | 'style'
+    severity: 'P0' | 'P1' | 'P2'
+    matchedText: string
+    suggestion: string
   }>
   rewriteSummary: string
   fidelity: {
@@ -51,11 +59,17 @@ export interface AuditReport {
     fallbackReason?: string
   }
   secondPassResult: {
-    /** 最终文本中仍被检测到的问题总数（= 原问题未修复 + 改写新引入） */
+    /** 最终文本中仍被检测到的问题数，按模式类型去重（= 原问题未修复 + 改写新引入） */
     remainingIssues: number
-    /** 改写后新引入的问题数（第一遍中不存在、第二遍中新出现的检测项） */
+    /** 改写后新引入的问题数，按模式类型去重：第二遍出现、第一遍没有的模式类型 */
     introducedIssues: number
     confidence: number
+  }
+  voiceQuality: {
+    rhythm: number
+    directness: number
+    authenticity: number
+    conciseness: number
   }
 }
 

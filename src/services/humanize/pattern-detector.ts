@@ -137,6 +137,29 @@ const DETECTION_RULES: DetectionRule[] = [
     regex: /^(\s*[-*•]\s+.+\n?){3,}/gm,
     suggestion: '避免过度使用列表，改用连贯段落',
   },
+
+  // ========== Vocabulary/Style (P1) - 中优先级补全 ==========
+  {
+    id: 'explicit-metaphor-en',
+    category: 'vocabulary',
+    severity: 'P1',
+    regex: /\b(delve|tapestry)\b/gi,
+    suggestion: '替换为 explore/examine (delve) 或 mix/combination (tapestry)',
+  },
+  {
+    id: 'verbal-tics-en',
+    category: 'style',
+    severity: 'P1',
+    regex: /\b(so to speak|if you will|at the end of the day|when all is said and done)\b/gi,
+    suggestion: '删除填充语',
+  },
+  {
+    id: 'verbosity-en',
+    category: 'vocabulary',
+    severity: 'P1',
+    regex: /\b(the fact that|in order to|due to the fact that)\b/gi,
+    suggestion: '用更简洁的表达（because/to）',
+  },
 ]
 
 // Tier 2 词汇表

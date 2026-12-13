@@ -1,5 +1,9 @@
 import { useMemo } from 'react'
-import { computeStatisticsReport, MIN_TEXT_LENGTH } from '../services/humanize/statistics-detector'
+import {
+  computeStatisticsReport,
+  isPerplexityMeasured,
+  MIN_TEXT_LENGTH,
+} from '../services/humanize/statistics-detector'
 import type { PlatformKey } from '../shared/constants'
 import type { StatisticsReport } from '../shared/types'
 
@@ -8,9 +12,16 @@ const STRIP_HEIGHT = 44
 /** 节奏条最多绘制的柱数；句数更多时按顺序分组合并，保证每根柱子仍有可见宽度 */
 const MAX_BARS = 80
 
+interface MetricCell {
+  value: number
+  isAISignal: boolean
+  /** false 表示该指标对这段文本不适用（例如短中文不测算词熵），表格里显示为「未测」 */
+  measured: boolean
+}
+
 interface MetricRow {
   label: string
-  read: (report: StatisticsReport) => { value: number; isAISignal: boolean }
+  read: (report: StatisticsReport, text: string) => MetricCell
   format: (value: number) => string
 }
 
@@ -18,11 +29,20 @@ const fixed2 = (value: number) => value.toFixed(2)
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`
 
 const METRIC_ROWS: MetricRow[] = [
-  { label: '句长变异', read: (r) => ({ value: r.burstiness.cv, isAISignal: r.burstiness.isAISignal }), format: fixed2 },
-  { label: '句首多样性', read: (r) => ({ value: r.sentenceStarterDiversity.entropy, isAISignal: r.sentenceStarterDiversity.isAISignal }), format: fixed2 },
-  { label: '用词熵值', read: (r) => ({ value: r.perplexity.value, isAISignal: r.perplexity.isAISignal }), format: fixed2 },
-  { label: '「的/地/得」密度', read: (r) => ({ value: r.structuralParticleDensity.density, isAISignal: r.structuralParticleDensity.isAISignal }), format: percent },
-  { label: '词汇多样性', read: (r) => ({ value: r.lexicalDiversity.ttr, isAISignal: r.lexicalDiversity.isAISignal }), format: fixed2 },
+  { label: '句长变异', read: (r) => ({ value: r.burstiness.cv, isAISignal: r.burstiness.isAISignal, measured: true }), format: fixed2 },
+  { label: '句首多样性', read: (r) => ({ value: r.sentenceStarterDiversity.entropy, isAISignal: r.sentenceStarterDiversity.isAISignal, measured: true }), format: fixed2 },
+  {
+    label: '用词熵值',
+    // 检测器对短中文文本不测算词熵并返回占位的 0，这里要原样表达成「未测」
+    read: (r, text) => ({
+      value: r.perplexity.value,
+      isAISignal: isPerplexityMeasured(text) && r.perplexity.isAISignal,
+      measured: isPerplexityMeasured(text),
+    }),
+    format: fixed2,
+  },
+  { label: '「的/地/得」密度', read: (r) => ({ value: r.structuralParticleDensity.density, isAISignal: r.structuralParticleDensity.isAISignal, measured: true }), format: percent },
+  { label: '词汇多样性', read: (r) => ({ value: r.lexicalDiversity.ttr, isAISignal: r.lexicalDiversity.isAISignal, measured: true }), format: fixed2 },
 ]
 
 /** 句数超过 MAX_BARS 时按顺序分组取均值，否则原样返回 */
@@ -88,11 +108,18 @@ function RhythmStrip({ label, lengths, color }: { label: string; lengths: number
   )
 }
 
-function MetricValue({ value, signal }: { value: string; signal: boolean }) {
+function MetricValue({ cell, format }: { cell: MetricCell; format: (value: number) => string }) {
+  if (!cell.measured) {
+    return (
+      <span className="font-mono font-semibold text-muted-soft" title="短中文文本的用词熵不稳定，不做统计">
+        未测
+      </span>
+    )
+  }
   return (
     <span className="font-mono font-semibold text-ink">
-      {value}
-      {signal && (
+      {format(cell.value)}
+      {cell.isAISignal && (
         <span
           data-ai-signal
           title="该文本在这项指标上触发了本工具的 AI 信号规则"
@@ -152,13 +179,13 @@ export default function TextFingerprint({ originalText, rewrittenText, platform 
             </thead>
             <tbody>
               {METRIC_ROWS.map((row) => {
-                const before = row.read(reports.before)
-                const after = row.read(reports.after)
+                const before = row.read(reports.before, originalText)
+                const after = row.read(reports.after, rewrittenText)
                 return (
                   <tr key={row.label} className="border-t border-hairline-soft">
                     <td className="py-1.5 text-body">{row.label}</td>
-                    <td className="py-1.5 text-right"><MetricValue value={row.format(before.value)} signal={before.isAISignal} /></td>
-                    <td className="py-1.5 text-right"><MetricValue value={row.format(after.value)} signal={after.isAISignal} /></td>
+                    <td className="py-1.5 text-right"><MetricValue cell={before} format={row.format} /></td>
+                    <td className="py-1.5 text-right"><MetricValue cell={after} format={row.format} /></td>
                   </tr>
                 )
               })}

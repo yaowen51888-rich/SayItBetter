@@ -3,11 +3,11 @@ import { PatternDetection, StatisticsReport } from '../../shared/types'
 // ========== 阈值配置 ==========
 
 const THRESHOLDS = {
-  perplexity: { chinese: 4.0, english: 3.5 },
+  perplexity: { chinese: 5.0, english: 3.5 },
   burstiness: 0.30,
   lexicalDiversity: 0.85,
   sentenceStarterEntropy: 2.0,
-  structuralParticleDensity: 0.03,
+  structuralParticleDensity: 0.04,
 }
 
 /**
@@ -17,12 +17,12 @@ const THRESHOLDS = {
  */
 function getPlatformThresholds(platform?: string): typeof THRESHOLDS {
   const overrides: Record<string, Partial<typeof THRESHOLDS>> = {
-    twitter: { burstiness: 0.40, sentenceStarterEntropy: 2.5 },
-    weibo: { burstiness: 0.40, sentenceStarterEntropy: 2.5 },
-    xiaohongshu: { structuralParticleDensity: 0.04 },
+    twitter: { burstiness: 0.20, sentenceStarterEntropy: 2.5 },
+    weibo: { burstiness: 0.20, sentenceStarterEntropy: 2.5 },
+    xiaohongshu: { burstiness: 0.25, structuralParticleDensity: 0.04 },
     linkedin: { burstiness: 0.35 },
     moments: { burstiness: 0.25 },
-    zhihu: { burstiness: 0.20, sentenceStarterEntropy: 1.5 },
+    zhihu: { burstiness: 0.20, sentenceStarterEntropy: 2.5 },
     wechat: { burstiness: 0.20 },
     toutiao: { burstiness: 0.35 },
   }
@@ -59,11 +59,25 @@ function shannonEntropy(frequencies: Map<string, number>, total: number): number
 }
 
 /**
+ * 短中文文本的用词熵不稳定，不作为指标。
+ * 检测器据此跳过该项；文本指纹据此显示「未测」，避免把占位的 0 当成测量值
+ */
+export function isPerplexityMeasured(text: string): boolean {
+  const chineseChars = (text.match(/[一-鿿]/g) ?? []).length
+  return chineseChars === 0 || chineseChars >= 200
+}
+
+/**
  * 计算字符频率分布的 Shannon 熵作为 perplexity 近似
  */
 function computePerplexity(text: string, thresholds: typeof THRESHOLDS): { value: number; isAISignal: boolean; threshold: number } {
   const chineseChars = text.match(/[一-鿿]/g) || []
   const englishWords = text.match(/[a-zA-Z]+/g) || []
+
+  // 短中文文本 perplexity 不稳定，直接禁用
+  if (!isPerplexityMeasured(text)) {
+    return { value: 0, isAISignal: false, threshold: thresholds.perplexity.chinese }
+  }
 
   let entropy = 0
   let threshold = thresholds.perplexity.chinese
@@ -138,17 +152,15 @@ function computeLexicalDiversity(text: string, thresholds: typeof THRESHOLDS): S
 
   const uniqueTokens = new Set(tokens).size
   const rawTTR = uniqueTokens / tokens.length
+  const isChineseDominant = chineseChars.length > englishWords.length
 
-  // AI 文本特征：rawTTR 偏高（刻意使用不同词汇避免重复）
-  // 短文本(<100 token) TTR 天然偏高，需要更高阈值
-  const threshold = tokens.length < 100
-    ? 0.95   // 短文本：几乎每个 token 都不同才触发
-    : thresholds.lexicalDiversity  // 长文本：0.85
-
-  return {
-    ttr: rawTTR,
-    isAISignal: rawTTR > threshold,
+  // 中文：低 TTR 是 AI 信号（模板化重复）；英文：高 TTR 是 AI 信号（刻意避免重复）
+  if (isChineseDominant) {
+    const threshold = tokens.length < 100 ? 0.50 : 0.60
+    return { ttr: rawTTR, isAISignal: rawTTR < threshold }
   }
+  const threshold = tokens.length < 100 ? 0.95 : thresholds.lexicalDiversity
+  return { ttr: rawTTR, isAISignal: rawTTR > threshold }
 }
 
 /**
@@ -156,7 +168,7 @@ function computeLexicalDiversity(text: string, thresholds: typeof THRESHOLDS): S
  */
 function computeSentenceStarterDiversity(text: string, thresholds: typeof THRESHOLDS): StatisticsReport['sentenceStarterDiversity'] {
   const sentences = splitSentences(text)
-  if (sentences.length < 3) {
+  if (sentences.length < 5) {
     return { entropy: 0, isAISignal: false, topStarters: [] }
   }
 
@@ -269,13 +281,17 @@ export function detectStatistics(text: string, platform?: string): PatternDetect
 
   // Lexical Diversity 信号
   if (report.lexicalDiversity.isAISignal) {
+    const isChineseDominant = (text.match(/[一-鿿]/g) || []).length > (text.match(/[a-zA-Z]+/g) || []).length
+    const suggestionText = isChineseDominant
+      ? `词汇多样性过低（TTR ${report.lexicalDiversity.ttr.toFixed(2)}），中文 AI 文本倾向模板化重复，增加不同词汇`
+      : `词汇多样性异常高（TTR ${report.lexicalDiversity.ttr.toFixed(2)}），AI 倾向刻意用不同词汇避免重复，允许适度重复`
     detections.push({
-      patternId: 'stat-high-ttr',
+      patternId: 'stat-ttr-anomaly',
       category: 'vocabulary',
       severity: 'P2',
       matchedText: text.slice(0, 40) + (text.length > 40 ? '...' : ''),
       position: [0, Math.min(40, text.length)],
-      suggestion: `词汇多样性异常高（校正TTR ${report.lexicalDiversity.ttr.toFixed(2)}），AI 倾向刻意使用不同词汇避免重复，允许适度重复常见词`,
+      suggestion: suggestionText,
     })
   }
 
